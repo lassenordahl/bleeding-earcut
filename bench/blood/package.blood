@@ -1,0 +1,6 @@
+Package {
+    name: "bench"
+    src: "."
+    entry: "bench.main"
+    deps: [Dep { name: "bloodcut" }, Dep { name: "math", source: .Blood }]
+}

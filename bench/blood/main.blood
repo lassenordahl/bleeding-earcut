@@ -1,0 +1,63 @@
+/// Times bloodcut on the files `bench/data.mjs` writes. Run it from the repository's root.
+namespace bench
+
+priv struct Shapes { priv points: Vec<math.Vec2>, priv shapes: Vec<Shape> }
+priv struct Shape { priv from: u64, priv to: u64, priv holes: Vec<u32> }
+
+priv fn words(name: str) -> Vec<u32> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let raw = std.sys.Fs.read("bench/data/$name")?
+    [std.bytes.load_u32_le(raw, i * 4) for i in 0..raw.len() / 4]
+}
+
+priv fn read(name: str) -> Shapes needs { std.sys.Fs } fails { std.sys.IoError } {
+    let raw = [std.f32.from_bits(bits) for bits in words("$name.f32")?]
+    let table = words("$name.u32")?
+    let shapes: Vec<Shape> = []
+    let from: u64 = 0
+    let at: u64 = 1
+    for _ in 0..table[0] {
+        let to = from + table[at].to_u64()
+        let count = table[at + 1].to_u64()
+        shapes.push(Shape { from, to, holes: [table[at + 2 + i] for i in 0..count] })
+        from = to
+        at += 2 + count
+    }
+    Shapes { points: [math.Vec2.new(raw[i * 2], raw[i * 2 + 1]) for i in 0..raw.len() / 2], shapes }
+}
+
+priv fn cut(mut cutter: bloodcut.Cutter, set: Shapes, options: bloodcut.Options) -> u64 fails { bloodcut.Error } {
+    let count: u64 = 0
+    for shape in set.shapes { count += cutter.triangulate(set.points[shape.from..shape.to], shape.holes, options)?.len() / 3 }
+    count
+}
+
+// Changes if any number of any triangle does.
+priv fn checksum(mut cutter: bloodcut.Cutter, set: Shapes, options: bloodcut.Options) -> u64 fails { bloodcut.Error } {
+    let sum: u64 = 0
+    for shape in set.shapes {
+        let triangles = cutter.triangulate(set.points[shape.from..shape.to], shape.holes, options)?
+        for i in 0..triangles.len() { sum = (sum + triangles[i].to_u64() * (i + 1)) & 0xffffffff }
+    }
+    sum
+}
+
+priv fn time(what: str, set: Shapes, options: bloodcut.Options) needs { std.sys.Host } fails { std.sys.IoError, bloodcut.Error } {
+    let cutter = bloodcut.Cutter.new()
+    let sum = checksum(mut cutter, set, options)?
+    let best = std.u64.MAX
+    let count: u64 = 0
+    for _ in 0..9 {
+        let t = std.time.Timer.start()
+        count = cut(mut cutter, set, options)?
+        best = std.num.min(best, t.elapsed_ns())
+    }
+    let ms = (best / 10000).to_f64() / 100.0
+    std.sys.Stdio.write_out("{\"library\":\"bloodcut\",\"what\":\"$what\",\"ms\":$ms,\"triangles\":$count,\"checksum\":$sum}\n")?
+}
+
+pub fn main() needs { std.sys.Host } fails { std.sys.IoError, bloodcut.Error } {
+    let map = read("map")?
+    let lakes = read("lakes")?
+    time("map", map, bloodcut.Options {})?
+    time("lakes", lakes, bloodcut.Options {})?
+}

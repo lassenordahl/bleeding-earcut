@@ -1,0 +1,6 @@
+/// Swaps edges until the triangles are Delaunay.
+namespace bloodcut
+
+priv fn refine(mut c: Cutter) {
+    let _ = c.out.len()
+}

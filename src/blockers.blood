@@ -1,0 +1,240 @@
+/// The corners that can stop an ear from being cut, in a tree of boxes.
+///
+/// Only a dent in the outline can poke into an ear, so nothing else is in here. Corners that follow
+/// each other are near each other, so runs of them make good boxes without any sorting.
+namespace bloodcut
+
+// Four corners, compared all at once. A lane that's NaN is empty, because NaN is never inside.
+@derive(Copy)
+priv struct Four { priv x: simd<f64, 4>, priv y: simd<f64, 4> }
+
+// The boxes around four fours, or around four of the boxes one level down.
+@derive(Copy)
+priv struct Boxes {
+    priv lo_x: simd<f64, 4>
+    priv lo_y: simd<f64, 4>
+    priv hi_x: simd<f64, 4>
+    priv hi_y: simd<f64, 4>
+}
+
+// Up to this many fours, looking at all of them is quicker than a tree.
+priv const FLAT: u64 = 6
+
+priv struct Blockers {
+    priv fours: Vec<Four> = []
+    // Every level of boxes, the lowest first, and where each level starts.
+    priv boxes: Vec<Boxes> = []
+    priv levels: Vec<u64> = []
+    // How many slots are taken, and how many of those still have a corner in them.
+    priv slots: u64 = 0
+    priv live: u64 = 0
+    // How many fours are in the tree.
+    priv boxed: u64 = 0
+}
+
+priv const EMPTY: f64 = std.f64.NAN
+
+@inline(always)
+priv fn forget(mut b: Blockers) {
+    b.fours.clear()
+    b.boxes.clear()
+    b.levels.clear()
+    b.slots = 0
+    b.live = 0
+    b.boxed = 0
+}
+
+// Puts a corner in the next slot, and returns the slot.
+@inline(always)
+priv fn add_blocker(mut b: Blockers, x: f64, y: f64) -> u32 {
+    let slot = b.slots
+    if slot % 4 == 0 {
+        b.fours.push(Four { x: std.simd.f64x4.from_array([x, EMPTY, EMPTY, EMPTY]), y: std.simd.f64x4.from_array([y, EMPTY, EMPTY, EMPTY]) })
+    } else {
+        b.put(slot, x, y)
+    }
+    b.slots += 1
+    b.live += 1
+    slot.to_u32()
+}
+
+@inline(always)
+priv fn Blockers.put(mut b: Blockers, slot: u64, x: f64, y: f64) {
+    let four = b.fours[slot / 4]
+    let xs = std.simd.f64x4.to_array(four.x)
+    let ys = std.simd.f64x4.to_array(four.y)
+    xs[slot % 4] = x
+    ys[slot % 4] = y
+    b.fours[slot / 4] = Four { x: std.simd.f64x4.from_array(xs), y: std.simd.f64x4.from_array(ys) }
+}
+
+@inline(always)
+priv fn remove_blocker(mut b: Blockers, slot: u32) {
+    b.put(slot.to_u64(), EMPTY, EMPTY)
+    b.live -= 1
+}
+
+// Whether starting over would pay for itself: half of the slots are empty, or too many corners
+// aren't in a box.
+@inline(always)
+priv fn is_stale(b: Blockers) -> bool {
+    (b.boxed > 0 && b.live * 2 < b.slots) || b.fours.len() > b.boxed + b.boxed / 8 + 2 * FLAT
+}
+
+// Puts boxes around everything added so far.
+priv fn box_up(mut b: Blockers) {
+    b.boxed = 0
+    if b.fours.len() <= FLAT { return }
+    // Anything added later goes in a four of its own, outside the boxes.
+    b.slots = b.fours.len() * 4
+    b.boxed = b.fours.len()
+    b.levels.push(0)
+    let count = b.fours.len()
+    let from: u64 = 0
+    for i in 0..(count + 3) / 4 {
+        let boxes: [[f64; 4]; 4] = nothing()
+        for j in 0..4 {
+            if i * 4 + j < count {
+                let four = b.fours[i * 4 + j]
+                // `add` fills the first lane first, and NaN loses to anything here.
+                let xs = std.simd.f64x4.to_array(four.x)
+                let ys = std.simd.f64x4.to_array(four.y)
+                for k in 0..4 { widen(mut boxes, j, xs[k], ys[k], xs[k], ys[k]) }
+            }
+        }
+        b.boxes.push(boxes_of(boxes))
+    }
+    count = b.boxes.len()
+    while count > 1 {
+        b.levels.push(b.boxes.len())
+        for i in 0..(count + 3) / 4 {
+            let boxes: [[f64; 4]; 4] = nothing()
+            for j in 0..4 {
+                if i * 4 + j < count {
+                    let under = b.boxes[from + i * 4 + j]
+                    widen(
+                        mut boxes, j,
+                        std.simd.f64x4.reduce_min(under.lo_x), std.simd.f64x4.reduce_min(under.lo_y),
+                        std.simd.f64x4.reduce_max(under.hi_x), std.simd.f64x4.reduce_max(under.hi_y),
+                    )
+                }
+            }
+            b.boxes.push(boxes_of(boxes))
+        }
+        from += count
+        count = (count + 3) / 4
+    }
+}
+
+priv fn nothing() -> [[f64; 4]; 4] {
+    let lo = std.f64.INFINITY
+    let hi = std.f64.NEG_INFINITY
+    [[lo, lo, lo, lo], [lo, lo, lo, lo], [hi, hi, hi, hi], [hi, hi, hi, hi]]
+}
+
+priv fn widen(mut boxes: [[f64; 4]; 4], j: u64, lo_x: f64, lo_y: f64, hi_x: f64, hi_y: f64) {
+    if lo_x < boxes[0][j] { boxes[0][j] = lo_x }
+    if lo_y < boxes[1][j] { boxes[1][j] = lo_y }
+    if hi_x > boxes[2][j] { boxes[2][j] = hi_x }
+    if hi_y > boxes[3][j] { boxes[3][j] = hi_y }
+}
+
+priv fn boxes_of(b: [[f64; 4]; 4]) -> Boxes {
+    Boxes {
+        lo_x: std.simd.f64x4.from_array(b[0])
+        lo_y: std.simd.f64x4.from_array(b[1])
+        hi_x: std.simd.f64x4.from_array(b[2])
+        hi_y: std.simd.f64x4.from_array(b[3])
+    }
+}
+
+// An ear, ready to be compared with four corners at a time.
+@derive(Copy)
+priv struct Ear {
+    priv ax: simd<f64, 4>
+    priv ay: simd<f64, 4>
+    priv bx: simd<f64, 4>
+    priv by: simd<f64, 4>
+    priv cx: simd<f64, 4>
+    priv cy: simd<f64, 4>
+    // The box around it.
+    priv lo_x: simd<f64, 4>
+    priv lo_y: simd<f64, 4>
+    priv hi_x: simd<f64, 4>
+    priv hi_y: simd<f64, 4>
+    // The slot of c, which doesn't count.
+    priv skip: u32
+}
+
+@inline(always)
+priv fn ear_of(a: Node, b: Node, c: Node) -> Ear {
+    Ear {
+        ax: std.simd.f64x4.splat(a.x)
+        ay: std.simd.f64x4.splat(a.y)
+        bx: std.simd.f64x4.splat(b.x)
+        by: std.simd.f64x4.splat(b.y)
+        cx: std.simd.f64x4.splat(c.x)
+        cy: std.simd.f64x4.splat(c.y)
+        lo_x: std.simd.f64x4.splat(a.x.min(b.x).min(c.x))
+        lo_y: std.simd.f64x4.splat(a.y.min(b.y).min(c.y))
+        hi_x: std.simd.f64x4.splat(a.x.max(b.x).max(c.x))
+        hi_y: std.simd.f64x4.splat(a.y.max(b.y).max(c.y))
+        skip: c.slot
+    }
+}
+
+// Whether any of four corners is in the ear or on its edge. Corners in the same place as a don't
+// count.
+@inline(always)
+priv fn Ear.holds(e: Ear, four: Four, number: u64) -> bool {
+    let x = four.x
+    let y = four.y
+    let near = (x >= e.lo_x) & (x <= e.hi_x) & (y >= e.lo_y) & (y <= e.hi_y)
+    if near.bitmask() == 0 { return false }
+    let inside = ((e.cx - x) * (e.ay - y) >= (e.ax - x) * (e.cy - y))
+        & ((e.ax - x) * (e.by - y) >= (e.bx - x) * (e.ay - y))
+        & ((e.bx - x) * (e.cy - y) >= (e.cx - x) * (e.by - y))
+        & ((x != e.ax) | (y != e.ay))
+    let found = (near & inside).bitmask()
+    if found == 0 { return false }
+    if e.skip == NONE || e.skip.to_u64() / 4 != number { return true }
+    found != 1u32 << (e.skip % 4)
+}
+
+@inline(always)
+priv fn Ear.meets(e: Ear, b: Boxes) -> u32 {
+    ((b.lo_x <= e.hi_x) & (b.hi_x >= e.lo_x) & (b.lo_y <= e.hi_y) & (b.hi_y >= e.lo_y)).bitmask()
+}
+
+@inline(always)
+priv fn is_blocked(b: Blockers, ear: Ear) -> bool {
+    if b.boxed > 0 && b.stop_in_tree(ear) { return true }
+    for i in b.boxed..b.fours.len() { if ear.holds(b.fours[i], i) { return true } }
+    false
+}
+
+priv fn Blockers.stop_in_tree(b: Blockers, ear: Ear) -> bool {
+    // Groups of boxes still to look at: which level, and which group in it. Each level leaves at
+    // most three behind.
+    let stack: [u64; 64] = [0u64; 64]
+    let size: u64 = 1
+    let top = b.levels.len() - 1
+    stack[0] = top
+    while size > 0 {
+        size -= 1
+        let level = stack[size] & 31
+        let group = stack[size] >> 5
+        let found = ear.meets(b.boxes[b.levels[level] + group])
+        while found != 0 {
+            let child = group * 4 + found.trailing_zeros().to_u64()
+            found = found & (found - 1)
+            if level == 0 {
+                if ear.holds(b.fours[child], child) { return true }
+            } else {
+                stack[size] = child << 5 | level - 1
+                size += 1
+            }
+        }
+    }
+    false
+}

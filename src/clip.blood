@@ -1,0 +1,192 @@
+/// Cuts a ring into triangles, one ear at a time.
+///
+/// An ear is a corner that sticks out, with nothing else in the triangle it makes with its two
+/// neighbors. Cutting it off leaves a ring with one corner less.
+namespace bloodcut
+
+// Cuts everything inside `start`'s ring. If it has to be split in two, both halves wait in
+// `c.waiting`.
+priv fn clip(mut c: Cutter, start: u32) {
+    let ear = start
+    let stop = start
+    let cured = false
+    let sum: f64 = 0.0
+    find_blockers(mut c, ear)
+    // Twice the area of the ear, below zero if it sticks out.
+    let size = area_at(c.nodes, ear)
+    while true {
+        let b = c.nodes[ear.to_u64()]
+        if b.prev == b.next { break }
+        let next = b.next
+        if size < 0.0 {
+            let a = c.nodes[b.prev.to_u64()]
+            let d = c.nodes[next.to_u64()]
+            if c.blockers.live == 0 || !is_blocked(c.blockers, ear_of(a, b, d)) {
+                sum -= size
+                if c.keep { c.cut_kept(ear, a, b, d) } else { push3(mut c.out, a.i, b.i, d.i) }
+                if b.slot != NONE { remove_blocker(mut c.blockers, b.slot) }
+                unlink(mut c.nodes, ear)
+                let _ = changed(mut c, b.prev)
+                size = changed(mut c, next)
+                if is_stale(c.blockers) { find_blockers(mut c, next) }
+                ear = next
+                stop = next
+                continue
+            }
+        }
+        ear = next
+        if ear == stop {
+            // All the way around without a cut. Straight lines may be hiding an ear.
+            c.tidied = false
+            ear = tidy(mut c, ear, ear)
+            if !c.tidied {
+                if cured {
+                    split_ring(mut c, ear)
+                    break
+                }
+                ear = uncross(mut c, ear)
+                cured = true
+            }
+            stop = ear
+            find_blockers(mut c, ear)
+        }
+        size = area_at(c.nodes, ear)
+    }
+    c.cut_area += sum
+}
+
+@inline(always)
+priv fn push3(mut out: Vec<u32>, a: u32, b: u32, d: u32) {
+    out.push(a)
+    out.push(b)
+    out.push(d)
+}
+
+// Collects the dents in a ring.
+priv fn find_blockers(mut c: Cutter, start: u32) {
+    forget(mut c.blockers)
+    let p = start
+    let n = c.nodes[p.to_u64()]
+    let prev = c.nodes[n.prev.to_u64()]
+    while true {
+        let next = c.nodes[n.next.to_u64()]
+        let slot = if area(prev, n, next) >= 0.0 { add_blocker(mut c.blockers, n.x, n.y) } else { NONE }
+        c.nodes[p.to_u64()].slot = slot
+        p = n.next
+        if p == start { break }
+        prev = n
+        n = next
+    }
+    box_up(mut c.blockers)
+}
+
+// Works out again whether a corner is a dent, after a neighbor of it was cut off. Returns twice the
+// area of its ear.
+@inline(always)
+priv fn changed(mut c: Cutter, p: u32) -> f64 {
+    let size = area_at(c.nodes, p)
+    let n = c.nodes[p.to_u64()]
+    if size >= 0.0 {
+        if n.slot == NONE { became_dent(mut c, p, n) }
+    } else if n.slot != NONE {
+        remove_blocker(mut c.blockers, n.slot)
+        c.nodes[p.to_u64()].slot = NONE
+    }
+    size
+}
+
+// Only happens in a ring that crosses itself.
+@cold
+priv fn became_dent(mut c: Cutter, p: u32, n: Node) {
+    c.nodes[p.to_u64()].slot = add_blocker(mut c.blockers, n.x, n.y)
+}
+
+// Cuts the ends off places where the ring crosses itself and comes right back.
+priv fn uncross(mut c: Cutter, start: u32) -> u32 {
+    let end = start
+    let p = start
+    let found = false
+    while true {
+        let n = c.nodes[p.to_u64()]
+        let next = c.nodes[n.next.to_u64()]
+        let a = c.nodes[n.prev.to_u64()]
+        let b = c.nodes[next.next.to_u64()]
+        if crosses(a, n, next, b) && locally_inside(c.nodes, a, b) && locally_inside(c.nodes, b, a) {
+            push3(mut c.out, a.i, n.i, b.i)
+            c.cut_area += area(a, n, b).abs()
+            // This side isn't where it was, so nothing is on it any more.
+            if c.keep { c.chains[n.prev.to_u64()] = Chain {} }
+            unlink(mut c.nodes, p)
+            unlink(mut c.nodes, n.next)
+            p = next.next
+            end = p
+            found = true
+        }
+        p = c.nodes[p.to_u64()].next
+        if p == end { break }
+    }
+    if found { tidy(mut c, p, p) } else { p }
+}
+
+// Splits a ring with no ears left into two, if there's a cut that stays inside it.
+priv fn split_ring(mut c: Cutter, start: u32) {
+    let a = start
+    while true {
+        let n = c.nodes[a.to_u64()]
+        let b = c.nodes[n.next.to_u64()].next
+        while b != n.prev {
+            let to = c.nodes[b.to_u64()]
+            if n.i != to.i && can_split(c.nodes, a, b) {
+                let other = split(mut c, a, b)
+                let first = tidy(mut c, a, c.nodes[a.to_u64()].next)
+                let second = tidy(mut c, other, c.nodes[other.to_u64()].next)
+                c.waiting.push(second)
+                c.waiting.push(first)
+                return
+            }
+            b = to.next
+        }
+        a = n.next
+        if a == start { break }
+    }
+}
+
+// Cuts an ear whose sides may have had points on them, and gives those points back.
+priv fn Cutter.cut_kept(mut c: Cutter, ear: u32, a: Node, b: Node, d: Node) {
+    let first = c.chains[b.prev.to_u64()]
+    let second = c.chains[ear.to_u64()]
+    c.chains[b.prev.to_u64()] = Chain {}
+    // The last triangle of a ring has all three of its sides on it.
+    let third = Chain {}
+    if d.next == b.prev {
+        third = c.chains[b.next.to_u64()]
+        c.chains[b.next.to_u64()] = Chain {}
+    }
+    // Fan out over one side from the corner across from it. What's left always has the next side.
+    let from = a.i
+    if first.first != NONE {
+        // Only the first of these has the side from d to a.
+        let one = c.dropped[first.first.to_u64()]
+        let last = c.fan(d.i, third, one.i)
+        push3(mut c.out, last, a.i, one.i)
+        from = c.fan(one.i, Chain { first: one.next, last: first.last }, d.i)
+        third = Chain {}
+    }
+    let to = c.fan(b.i, second, from)
+    let last = c.fan(d.i, third, to)
+    push3(mut c.out, last, from, to)
+}
+
+// Triangles from `tip` to each piece of a side, but not the piece after its last point. Returns
+// that last point.
+priv fn Cutter.fan(mut c: Cutter, start: u32, chain: Chain, tip: u32) -> u32 {
+    let from = start
+    let link = chain.first
+    while link != NONE {
+        let point = c.dropped[link.to_u64()]
+        push3(mut c.out, from, point.i, tip)
+        from = point.i
+        link = point.next
+    }
+    from
+}

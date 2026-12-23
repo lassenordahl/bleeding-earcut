@@ -1,0 +1,191 @@
+/// Joins holes to the outline around them, which leaves one ring to cut.
+namespace bloodcut
+
+// How many sides share a box.
+priv const BLOCK: u64 = 16
+
+// A run of sides and the box around them. Joining a hole never breaks up a run, so more are only
+// ever added.
+@derive(Copy)
+priv struct Block {
+    priv lo_x: f64
+    priv lo_y: f64
+    priv hi_x: f64
+    priv hi_y: f64
+    // The first corner of the run, and the one after its last.
+    priv head: u32
+    priv stop: u32
+}
+
+// Joins every hole to the ring that `outer` is on, from left to right. `holes` has a corner of each.
+priv fn join_holes(mut c: Cutter, outer: u32) -> u32 {
+    for i in 0..c.holes.len() { c.holes[i] = leftmost(c.nodes, c.holes[i]) }
+    let nodes = c.nodes.view_of()
+    c.holes.sort_by { a, b => left_to_right(nodes, a, b) }
+    c.blocks.clear()
+    add_blocks(mut c, outer, outer)
+    c.joining = true
+    let ring = outer
+    for i in 0..c.holes.len() { ring = join(mut c, c.holes[i], ring) }
+    c.joining = false
+    tidy(mut c, ring, ring)
+}
+
+priv fn leftmost(nodes: [Node], start: u32) -> u32 {
+    let best = start
+    let p = at(nodes, start).next
+    while p != start {
+        let n = at(nodes, p)
+        let b = at(nodes, best)
+        if n.x < b.x || (n.x == b.x && n.y < b.y) { best = p }
+        p = n.next
+    }
+    best
+}
+
+// Holes that start at the same point go counterclockwise, so that each finds that point again.
+priv fn left_to_right(nodes: [Node], a: u32, b: u32) -> Ordering {
+    let p = at(nodes, a)
+    let q = at(nodes, b)
+    if p.x != q.x { return if p.x < q.x { .Less } else { .Greater } }
+    if p.y != q.y { return if p.y < q.y { .Less } else { .Greater } }
+    let turn = slope(p, at(nodes, p.next)) - slope(q, at(nodes, q.next))
+    if turn < 0.0 { .Less } else if turn > 0.0 { .Greater } else { .Equal }
+}
+
+priv fn slope(p: Node, q: Node) -> f64 { (q.y - p.y) / (q.x - p.x) }
+
+priv fn join(mut c: Cutter, hole: u32, ring: u32) -> u32 {
+    let .Some(bridge) = find_bridge(mut c, hole, ring) else { return ring }
+    let back = split(mut c, bridge, hole)
+    let after = c.nodes[c.nodes[back.to_u64()].next.to_u64()].next
+    add_blocks(mut c, bridge, after)
+
+    // Tidy both ends of the slit, but keep the copy of the bridge even if it's on a straight line:
+    // without it, a later hole could be joined from outside.
+    let _ = tidy(mut c, c.nodes[back.to_u64()].prev, back)
+    let b = c.nodes[bridge.to_u64()]
+    let h = c.nodes[hole.to_u64()]
+    let a = c.nodes[b.prev.to_u64()]
+    // The same goes for the bridge itself, unless it's the tip of a spike.
+    if area(a, b, h) == 0.0 && (a.x - b.x) * (h.x - b.x) + (a.y - b.y) * (h.y - b.y) < 0.0 { return bridge }
+    tidy(mut c, bridge, b.next)
+}
+
+priv fn add_blocks(mut c: Cutter, head: u32, stop: u32) {
+    let p = head
+    while true {
+        let number = c.blocks.len().to_u32()
+        let n = c.nodes[p.to_u64()]
+        let block = Block { lo_x: n.x, lo_y: n.y, hi_x: n.x, hi_y: n.y, head: p, stop: p }
+        for _ in 0..BLOCK {
+            c.nodes[p.to_u64()].slot = number
+            p = c.nodes[p.to_u64()].next
+            grow(mut block, c.nodes[p.to_u64()])
+            if p == stop { break }
+        }
+        block.stop = p
+        c.blocks.push(block)
+        if p == stop { break }
+    }
+}
+
+priv fn grow(mut b: Block, n: Node) {
+    b.lo_x = b.lo_x.min(n.x)
+    b.lo_y = b.lo_y.min(n.y)
+    b.hi_x = b.hi_x.max(n.x)
+    b.hi_y = b.hi_y.max(n.y)
+}
+
+// A side got longer because the corner at its end was dropped, so its box may need to grow.
+priv fn grow_block(mut c: Cutter, number: u32, end: Node) {
+    let block = c.blocks[number.to_u64()]
+    grow(mut block, end)
+    c.blocks[number.to_u64()] = block
+}
+
+// The first corner from p on that hasn't been dropped.
+priv fn still_there(nodes: [Node], p: u32) -> u32 {
+    let q = p
+    while at(nodes, at(nodes, q).prev).next != q { q = at(nodes, q).next }
+    q
+}
+
+// Both ends of a block, moved past anything that was dropped.
+priv fn Cutter.ends_of(mut c: Cutter, number: u64) -> (u32, u32) {
+    let head = still_there(c.nodes, c.blocks[number].head)
+    let stop = still_there(c.nodes, c.blocks[number].stop)
+    c.blocks[number].head = head
+    c.blocks[number].stop = stop
+    (head, stop)
+}
+
+// The corner to join a hole to: one that its leftmost point can see. This is David Eberly's method.
+priv fn find_bridge(mut c: Cutter, hole: u32, ring: u32) -> Option<u32> {
+    let h = c.nodes[hole.to_u64()]
+    if same_place(h, c.nodes[ring.to_u64()]) { return .Some(ring) }
+
+    // Look left from the hole for the nearest side.
+    let hit = std.f64.NEG_INFINITY
+    let best = NONE
+    for i in 0..c.blocks.len() {
+        let block = c.blocks[i]
+        if h.y < block.lo_y || h.y > block.hi_y || block.lo_x > h.x || block.hi_x <= hit { continue }
+        let (head, stop) = c.ends_of(i)
+        let p = head
+        while true {
+            let n = c.nodes[p.to_u64()]
+            let next = c.nodes[n.next.to_u64()]
+            if same_place(h, next) { return .Some(n.next) }
+            if h.y <= n.y && h.y >= next.y && next.y != n.y {
+                let x = n.x + (h.y - n.y) * (next.x - n.x) / (next.y - n.y)
+                if x <= h.x && x > hit {
+                    hit = x
+                    best = if n.x < next.x { p } else { n.next }
+                    // The hole touches this side.
+                    if x == h.x { return .Some(best) }
+                }
+            }
+            p = n.next
+            if p == stop { break }
+        }
+    }
+    if best == NONE { return .None }
+
+    // The end of that side may be hidden by corners in between. If so, take the one closest in
+    // angle to straight left.
+    let first = c.nodes[best.to_u64()]
+    let lo_y = h.y.min(first.y)
+    let hi_y = h.y.max(first.y)
+    let least = std.f64.INFINITY
+    for i in 0..c.blocks.len() {
+        let block = c.blocks[i]
+        if block.hi_x < first.x || block.lo_x > h.x || block.hi_y < lo_y || block.lo_y > hi_y { continue }
+        let (head, stop) = c.ends_of(i)
+        let p = head
+        while true {
+            let n = c.nodes[p.to_u64()]
+            let (left, right) = if h.y < first.y { (h.x, hit) } else { (hit, h.x) }
+            if h.x >= n.x && n.x >= first.x && h.x != n.x && in_triangle(left, h.y, first.x, first.y, right, h.y, n.x, n.y) {
+                let angle = (h.y - n.y).abs() / (h.x - n.x)
+                let next = c.nodes[n.next.to_u64()]
+                // The hole may also sit on the side that starts here.
+                if locally_inside(c.nodes, n, h) || (n.y == h.y && next.y == h.y && next.x > h.x) {
+                    let m = c.nodes[best.to_u64()]
+                    if angle < least || (angle == least && (n.x > m.x || (n.x == m.x && faces_into(c.nodes, m, n)))) {
+                        best = p
+                        least = angle
+                    }
+                }
+            }
+            p = n.next
+            if p == stop { break }
+        }
+    }
+    .Some(best)
+}
+
+// For two corners in the same place: whether p's opening is inside m's.
+priv fn faces_into(nodes: [Node], m: Node, p: Node) -> bool {
+    area(at(nodes, m.prev), m, at(nodes, p.prev)) < 0.0 && area(at(nodes, p.next), m, at(nodes, m.next)) < 0.0
+}
