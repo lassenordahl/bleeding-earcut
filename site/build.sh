@@ -7,7 +7,7 @@ mkdir -p site/dist/assets
 blood build viewer.start --emit cdylib --target wasm32-unknown-unknown --release --opt=3 -o site/dist/assets/viewer.wasm
 cp -R site/ld.css site/site.css site/*.js site/fonts site/data/*.bin site/dist/assets/
 # These keep their names, because messages and bookmarks hold on to them.
-cp site/preview/*.png site/5b0c7f1e94d24a6c8e3f7a92d1b6480c.txt site/dist/
+cp site/preview/*.png site/5b0c7f1e94d24a6c8e3f7a92d1b6480c.txt site/sitemap.xml site/dist/
 blood run site.main
 # Name the folder after what's in it, so that browsers never mix files from two versions.
 version=$(cat site/dist/assets/*.* | cksum | cut -d' ' -f1)
