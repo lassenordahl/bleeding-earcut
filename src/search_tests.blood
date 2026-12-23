@@ -117,3 +117,26 @@ test "holes are joined where looking at every side in order would join them" (se
         assert there == count
     }
 }
+
+test "boxes still hold a side that got longer, even when its start was in another box" {
+    // Side i goes from corner i to the next one, so corner BLOCK is where the first two boxes meet.
+    let nodes: Vec<Node> = []
+    let count = BLOCK * 3
+    for i in 0..count {
+        let n = corner(i * i, i)
+        n.i = i.to_u32()
+        n.prev = ((i + count - 1) % count).to_u32()
+        n.next = ((i + 1) % count).to_u32()
+        nodes.push(n)
+    }
+    let s = Sides {}
+    add_sides(mut nodes, mut s, 0, 0, true)
+    let (prev, next) = (nodes[BLOCK - 1], nodes[BLOCK + 1])
+    drop_side(mut s, nodes[BLOCK], prev, next)
+    for box in 0..2u64 {
+        for n in [prev, next] {
+            assert s.lo_x[box] <= n.x && n.x <= s.hi_x[box]
+            assert s.lo_y[box] <= n.y && n.y <= s.hi_y[box]
+        }
+    }
+}

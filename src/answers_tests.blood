@@ -89,6 +89,18 @@ test "nothing comes out of an outline with nothing inside" {
     assert bleeding_earcut.triangulate(none, [0])?.is_empty()
 }
 
+test "a hole can touch the middle of a side" {
+    let diamond: Vec<math.Vec2> = [at(0.0, 2.0), at(1.0, 1.0), at(2.0, 2.0), at(1.0, 3.0)]
+    let points = square(0.0, 0.0, 4.0)
+    points.append_copy(diamond)
+    let triangles = bleeding_earcut.triangulate(points, [4])?
+    assert triangles.len() == 7 * 3 && area(points, triangles) == 14.0
+    // And the side of another hole.
+    let next_to_it: Vec<math.Vec2> = [at(1.5, 1.5), at(2.5, 0.5), at(3.0, 1.0)]
+    points.append_copy(next_to_it)
+    assert area(points, bleeding_earcut.triangulate(points, [4, 8])?) == 13.5
+}
+
 test "an outline can repeat its first point at the end, like GeoJSON does" {
     let points = square(0.0, 0.0, 2.0)
     points.push(at(0.0, 0.0))
