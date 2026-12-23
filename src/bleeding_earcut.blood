@@ -61,6 +61,7 @@ pub struct Cutter {
     priv out: Vec<u32> = []
 }
 
+/// A cutter with no memory yet. Its first cuts ask for some, and later ones reuse it.
 pub fn Cutter.new() -> Cutter { Cutter {} }
 
 /// `bleeding_earcut.triangulate`, reusing this cutter's memory. The triangles are only good until its next
@@ -91,7 +92,8 @@ pub fn Cutter.triangulate_with(mut c: Cutter, count: u64, holes: [u32], options:
 }
 
 /// How far the area of the last cut's triangles is from the area of the polygon: 0 is perfect, 0.01
-/// is 1% off. Anything much above 0 means that the polygon crosses itself.
+/// is 1% off. A sound polygon stays under 0.000001. Above that, it crosses itself, or a hole sticks out
+/// of it or overlaps another.
 pub fn Cutter.deviation(c: Cutter) -> f64 { off_by(c.ring_area, c.cut_area) }
 
 priv fn off_by(want: f64, got: f64) -> f64 {
@@ -103,6 +105,8 @@ priv fn off_by(want: f64, got: f64) -> f64 {
 ///
 /// `points` has the outline first and then each hole. `holes` has the number of each hole's first
 /// point. A hole with a single point makes the triangles meet there.
+///
+/// Fewer than three points, or points that are all on one line, give no triangles. That's not an error.
 ///
 /// ```blood
 /// // A square with a square hole: points 0 to 3, then 4 to 7.

@@ -9,10 +9,10 @@ pub struct Mesh {
 }
 
 /// Which way a flat outline faces: the side from which it runs counterclockwise. Its length is twice
-/// the area inside. An outline without any area gives zero.
+/// the area inside. Leave the holes out. An outline without any area gives zero.
 ///
 /// ```blood
-/// let up = bleeding_earcut.facing(roof).normalize()
+/// let up = bleeding_earcut.facing(roof).normalize_or_zero()
 /// ```
 pub fn facing(outline: [math.Vec3]) -> math.Vec3 {
     let (x, y, z) = normal_of(outline)
@@ -64,8 +64,11 @@ pub fn Cutter.triangulate_3d(mut c: Cutter, points: [math.Vec3], holes: [u32] = 
 /// Pulls a flat polygon along `by` into a solid: a building from its footprint, a letter from its
 /// outline. The result is closed and faces outward, whichever way the outline runs.
 ///
-/// It has every point twice: `points` first, then all of them moved by `by`. If `by` doesn't leave
-/// the polygon's plane, there's nothing inside and the mesh is empty.
+/// `by` can point to either side of the polygon. To go straight out of it, scale what `facing` returns;
+/// a negative scale goes the other way.
+///
+/// The mesh has every point twice: `points` first, then all of them moved by `by`. If `by` doesn't
+/// leave the polygon's plane, there's nothing inside and the mesh is empty.
 ///
 /// ```blood
 /// let tower = bleeding_earcut.extrude(footprint, [courtyard_start], math.Vec3.new(0.0, 0.0, 30.0))?

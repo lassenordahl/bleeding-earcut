@@ -16,6 +16,7 @@ The name is always lowercase: bleeding-earcut. In code it's `bleeding_earcut`.
 | `src/search_tests.blood` | The fast searches against looking at everything |
 | `examples/room` | The program in the README, which must match it exactly |
 | `examples/shapes` | The code on the site's front page, which copies it from here |
+| `examples/shapes/docs_tests.blood` | Every example from the `///` comments, which the site's build insists on |
 | `examples/print` | A whole program: a part for a 3D printer |
 | `bench/run.sh` | Times it against earcut in JS and Rust, and writes `bench/results.jsonl`, which the site's bars come from |
 | `bench/same.sh` | Compares every triangle with Mapbox's earcut |
