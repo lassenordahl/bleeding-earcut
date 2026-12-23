@@ -1,0 +1,167 @@
+/// What happens to the polygons, one step at a time: which holes get joined, which ears get cut, and
+/// which edges get swapped. Everything comes from bleeding-earcut's own triangles.
+namespace viewer
+
+priv const NONE: u32 = std.u32.MAX
+
+// A slit from a hole to something on its left.
+@derive(Copy)
+pub struct Slit { priv from: math.Vec2, priv to: math.Vec2, priv wall: f32 }
+
+// Triangles `one` and `two` trade the edge between them for the other diagonal: a-c becomes b-d.
+@derive(Copy)
+pub struct Swap { priv one: u64, priv two: u64, priv a: u32, priv b: u32, priv c: u32, priv d: u32 }
+
+pub struct Plan {
+    priv points: Vec<math.Vec2> = []
+    // Which shape each triangle is a part of.
+    priv shape: Vec<u64> = []
+    // In the order in which they're cut.
+    priv triangles: Vec<u32> = []
+    priv slits: Vec<Slit> = []
+    priv swaps: Vec<Swap> = []
+}
+
+pub fn Plan.new(shapes: Vec<Shape>) -> Plan fails { bleeding_earcut.Error } {
+    let plan = Plan {}
+    for s in 0..shapes.len() {
+        let polygon = bleeding_earcut.flatten(shapes[s].rings)
+        let first = plan.points.len().to_u32()
+        let from = plan.triangles.len()
+        for corner in bleeding_earcut.triangulate(polygon.points, polygon.holes)? { plan.triangles.push(first + corner) }
+        for _ in from / 3..plan.triangles.len() / 3 { plan.shape.push(s) }
+        for p in polygon.points { plan.points.push(p) }
+        push_slits(mut plan.slits, shapes[s])
+    }
+    push_swaps(mut plan)
+    plan
+}
+
+// Finds the slits like the library does: from the leftmost hole on, look left from its leftmost
+// corner to the first side there. Then take the end of that side, unless a corner is in the way.
+priv fn push_slits(mut slits: Vec<Slit>, shape: Shape) {
+    let starts: Vec<(u64, math.Vec2)> = []
+    for ring in 1..shape.rings.len() {
+        let left = shape.rings[ring][0]
+        for p in shape.rings[ring] { if p.x < left.x || (p.x == left.x && p.y < left.y) { left = p } }
+        starts.push((ring, left))
+    }
+    starts.sort_by { one, two => if one.1.x < two.1.x { .Less } else if one.1.x > two.1.x { .Greater } else { .Equal } }
+    let joined: Vec<u64> = [0]
+    for (ring, from) in starts {
+        let wall = std.f32.NEG_INFINITY
+        let to = from
+        for r in joined {
+            let corners = shape.rings[r]
+            for i in 0..corners.len() {
+                let a = corners[i]
+                let b = corners[(i + 1) % corners.len()]
+                if (a.y > from.y) == (b.y > from.y) { continue }
+                let x = a.x + (from.y - a.y) * (b.x - a.x) / (b.y - a.y)
+                if x > from.x || x <= wall { continue }
+                wall = x
+                to = if a.x < b.x { a } else { b }
+            }
+        }
+        // The corner in the triangle between them that turns the least from straight left.
+        let best = turn_to(from, to)
+        let end = to
+        for r in joined {
+            for p in shape.rings[r] {
+                if p.x >= from.x || p.x < end.x || !in_corner(p, from, math.Vec2.new(wall, from.y), end) { continue }
+                if turn_to(from, p) < best {
+                    best = turn_to(from, p)
+                    to = p
+                }
+            }
+        }
+        slits.push(Slit { from, to, wall })
+        joined.push(ring)
+    }
+}
+
+priv fn turn_to(from: math.Vec2, to: math.Vec2) -> f32 { (to.y - from.y).abs() / (from.x - to.x).max(0.000001) }
+
+priv fn side_of(a: math.Vec2, b: math.Vec2, p: math.Vec2) -> f32 { (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) }
+
+priv fn in_corner(p: math.Vec2, a: math.Vec2, b: math.Vec2, c: math.Vec2) -> bool {
+    let (x, y, z) = (side_of(a, b, p), side_of(b, c, p), side_of(c, a, p))
+    (x >= 0.0 && y >= 0.0 && z >= 0.0) || (x <= 0.0 && y <= 0.0 && z <= 0.0)
+}
+
+// Which triangle is on the other side of each edge. Edge `i` runs from corner `i` to the next one.
+priv fn twins_of(triangles: Vec<u32>) -> Vec<u32> {
+    let seen: Map<u64, u32> = Map.new()
+    let twins = [NONE for _ in 0..triangles.len()]
+    for i in 0..triangles.len() {
+        let from = triangles[i].to_u64()
+        let to = triangles[i / 3 * 3 + (i + 1) % 3].to_u64()
+        if seen.lookup(to << 32 | from) is .Some(other) {
+            twins[i] = other
+            twins[other.to_u64()] = i.to_u32()
+        } else { seen.insert(from << 32 | to, i.to_u32()) }
+    }
+    twins
+}
+
+// Swaps edges until none of them improve anything, and writes down each swap.
+priv fn push_swaps(mut plan: Plan) {
+    let triangles = plan.triangles.clone()
+    let changed = true
+    while changed && plan.swaps.len() < 200 {
+        changed = false
+        let twins = twins_of(triangles)
+        for i in 0..triangles.len() {
+            if twins[i] == NONE { continue }
+            let j = twins[i].to_u64()
+            let (one, two) = (i / 3, j / 3)
+            let a = triangles[i]
+            let c = triangles[one * 3 + (i + 1) % 3]
+            let d = triangles[one * 3 + (i + 2) % 3]
+            let b = triangles[two * 3 + (j + 2) % 3]
+            if !is_better(plan.points[a.to_u64()], plan.points[b.to_u64()], plan.points[c.to_u64()], plan.points[d.to_u64()]) { continue }
+            let swap = Swap { one, two, a, b, c, d }
+            apply(mut triangles, swap)
+            plan.swaps.push(swap)
+            changed = true
+            break
+        }
+    }
+}
+
+priv fn apply(mut triangles: Vec<u32>, s: Swap) {
+    let after = [s.a, s.b, s.d, s.b, s.c, s.d]
+    for i in 0..3 {
+        triangles[s.one * 3 + i] = after[i]
+        triangles[s.two * 3 + i] = after[i + 3]
+    }
+}
+
+// Whether b is well inside the circle through a, c and d, and the edge b-d would stay inside.
+priv fn is_better(a: math.Vec2, b: math.Vec2, c: math.Vec2, d: math.Vec2) -> bool {
+    if side_of(b, d, a) <= 0.0001 || side_of(b, d, c) >= -0.0001 { return false }
+    let (ax, ay) = (a.x - b.x, a.y - b.y)
+    let (cx, cy) = (c.x - b.x, c.y - b.y)
+    let (dx, dy) = (d.x - b.x, d.y - b.y)
+    let (aa, cc, dd) = (ax * ax + ay * ay, cx * cx + cy * cy, dx * dx + dy * dy)
+    ax * (cy * dd - cc * dy) - ay * (cx * dd - cc * dx) + aa * (cx * dy - cy * dx) > 0.002
+}
+
+test "the plan for the ear joins every hole and only ever swaps two whole triangles" {
+    let plan = Plan.new(shapes_of(What.Ear))?
+    assert plan.slits.len() == 3
+    for slit in plan.slits { assert slit.to.x < slit.from.x }
+    assert plan.swaps.len() > 5
+    let triangles = plan.triangles.clone()
+    let area = area_of(plan.points, triangles)
+    for swap in plan.swaps { apply(mut triangles, swap) }
+    assert (area_of(plan.points, triangles) - area).abs() < 0.001
+}
+
+priv fn area_of(points: Vec<math.Vec2>, triangles: Vec<u32>) -> f32 {
+    let sum: f32 = 0.0
+    for i in 0..triangles.len() / 3 {
+        sum += side_of(points[triangles[i * 3].to_u64()], points[triangles[i * 3 + 1].to_u64()], points[triangles[i * 3 + 2].to_u64()]).abs()
+    }
+    sum / 2.0
+}

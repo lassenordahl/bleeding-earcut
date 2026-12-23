@@ -219,7 +219,7 @@ priv const FRAMES: [[Spot; 3]; 4] = [
     [Spot { x: 1, y: 0, z: 0 }, Spot { x: 0, y: 1, z: 0 }, Spot { x: 0, y: 0, z: 1 }],
     [Spot { x: 2, y: 1, z: 2 }, Spot { x: -2, y: 2, z: 1 }, Spot { x: -1, y: -2, z: 2 }],
     [Spot { x: 6, y: 2, z: 3 }, Spot { x: -3, y: 6, z: 2 }, Spot { x: -2, y: -3, z: 6 }],
-    [Spot { x: 4, y: 7, z: 4 }, Spot { x: 1, y: -4, z: 8 }, Spot { x: 8, y: -4, z: -1 }],
+    [Spot { x: 4, y: 7, z: 4 }, Spot { x: 1, y: 4, z: -8 }, Spot { x: -8, y: 4, z: 1 }],
 ]
 
 // Tilts a shape, by picking a frame, which of its directions become x and y, and where it starts.

@@ -1,15 +1,15 @@
 /// The code on the front page of the site, which copies it from here.
 namespace shapes
 
-// A lake the way GeoJSON has it: its shore, then each island.
-pub fn lake(
+// A polygon from GeoJSON: an outline, then its holes.
+pub fn outline(
     rings: [Vec<math.Vec2>],
 ) -> Vec<u32> fails { bleeding_earcut.Error } {
-    let lake = bleeding_earcut.flatten(rings)
+    let ear = bleeding_earcut.flatten(rings)
 
     // Every three numbers are a triangle, and each is the
-    // number of a point in `lake.points`.
-    bleeding_earcut.triangulate(lake.points, lake.holes)?
+    // number of a point in `ear.points`.
+    bleeding_earcut.triangulate(ear.points, ear.holes)?
 }
 
 // A wall with a window in it, wherever the wall stands.
@@ -19,12 +19,13 @@ pub fn wall(
     thickness: f32,
 ) -> bleeding_earcut.Mesh fails { bleeding_earcut.Error } {
     let points = corners.to_vec()
+    let start = points.len().to_u32()
     for corner in window { points.push(corner) }
 
     // The way it faces is the way to make it thicker.
-    let out = bleeding_earcut.facing(corners).normalize_or_zero()
-    let by = out.scale(thickness)
-    bleeding_earcut.extrude(points, [corners.len().to_u32()], by)?
+    let out = bleeding_earcut.facing(corners)
+    let by = out.normalize_or_zero().scale(thickness)
+    bleeding_earcut.extrude(points, [start], by)?
 }
 
 // Which building is under the mouse? bloodvh casts the ray.
@@ -32,7 +33,9 @@ pub fn pick(
     footprints: [Vec<math.Vec3>],
     heights: [f32],
     ray: math.Ray,
-) -> Option<u64> fails { bleeding_earcut.Error, bloodvh.Error } {
+) -> Option<u64> fails {
+    bleeding_earcut.Error, bloodvh.Error
+} {
     let nearest = std.f32.INFINITY
     let found: Option<u64> = .None
     for i in 0..footprints.len() {
@@ -70,7 +73,7 @@ priv fn square(x: f32, y: f32, size: f32) -> Vec<math.Vec2> {
 }
 
 test "the front page's code does what it says" {
-    assert lake([square(0.0, 0.0, 9.0), square(1.0, 1.0, 2.0), square(5.0, 5.0, 2.0)])?.len() == 14 * 3
+    assert outline([square(0.0, 0.0, 9.0), square(1.0, 1.0, 2.0), square(5.0, 5.0, 2.0)])?.len() == 14 * 3
 
     // Standing on the x axis, with y up, so it faces the viewer at +z.
     let corners = [math.Vec3.new(p.x, p.y, 0.0) for p in square(0.0, 0.0, 4.0)]

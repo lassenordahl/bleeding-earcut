@@ -86,7 +86,7 @@ priv fn save(what: str, set: Shapes) needs { std.sys.Host } fails { std.sys.IoEr
 // triangles.
 pub fn main() needs { std.sys.Host } fails { std.sys.IoError, bleeding_earcut.Error } {
     let names = std.os.args()
-    if names.is_empty() { names = ["map", "lakes", "refine", "standing"] }
+    if names.is_empty() { names = ["map", "small", "lakes", "refine", "standing"] }
     for name in names {
         if name == "save" { continue }
         let set = read(if name == "refine" || name == "standing" { "map" } else { name })?

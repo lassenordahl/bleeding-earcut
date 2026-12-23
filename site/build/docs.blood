@@ -1,0 +1,89 @@
+/// The docs page: its menu, its sections and their pictures.
+namespace site
+
+// Splits Markdown before each heading.
+priv fn sections(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let part = ""
+    let in_code = false
+    for line in text.lines() {
+        if line.starts_with("```") { in_code = !in_code }
+        if !in_code && (line.starts_with("## ") || line.starts_with("### ")) {
+            if !part.trim().is_empty() { out.push(part) }
+            part = ""
+        }
+        part.push("$line\n")
+    }
+    out.push(part)
+    out
+}
+
+// A heading's words, without the link if it is one.
+priv fn heading(section: str) -> str {
+    let words = section.lines()[0].replace("#", "").trim().clone()
+    if words.starts_with("[") { words.split("](")[0].replace("[", "") } else { words }
+}
+
+// Links to every section. The API's entries sit under their headings.
+priv fn menu(docs: str) -> str {
+    let out = ""
+    for part in sections(docs) {
+        let name = heading(part)
+        let kind = if part.starts_with("### ") { " class=\"entry\"" } else { "" }
+        out.push("<a$kind href=\"#${std.text.ascii_lower_str(name).replace(".", "").replace(" ", "-")}\">$name</a>\n")
+    }
+    out
+}
+
+priv fn article(docs: str) -> str {
+    let out = ""
+    for part in sections(docs) { out.push("<section>\n<div>\n${section_html(part)}</div>\n${picture(heading(part))}</section>\n") }
+    out
+}
+
+// A small live picture of what a function does, drawn by `site/viewer`. `what` is `view_new`'s, and
+// `show` is `view_show`'s.
+priv struct Picture { what: u64, show: u64, about: str }
+
+priv fn picture(name: str) -> str {
+    let p = match name {
+        "triangulate" => Picture { what: 1, show: 1, about: "An ear being cut into triangles, one by one" }
+        "flatten" => Picture { what: 1, show: 0, about: "The holes in an ear being joined to its outline" }
+        "triangulate_3d" => Picture { what: 1, show: 3, about: "An ear tipping up, with its flat picture on the side of the room it faces" }
+        "facing" => Picture { what: 2, show: 7, about: "A wall with an arrow that points out of it" }
+        "extrude" => Picture { what: 1, show: 5, about: "An ear being pulled up into a solid" }
+        "Cutter.triangulate" => Picture { what: 1, show: 4, about: "An ear that sways, and is cut again for every frame" }
+        "Options" => Picture { what: 1, show: 2, about: "Pairs of thin triangles trading the edge between them" }
+        _ => return ""
+    }
+    "<figure><canvas data-what=\"${p.what}\" data-show=\"${p.show}\" role=\"img\" aria-label=\"${p.about}\"></canvas></figure>\n"
+}
+
+// A section as HTML. `md` would put a linked heading's address in its id, so the link goes in after.
+priv fn section_html(section: str) -> str {
+    let first = section.lines()[0].clone()
+    if !first.contains("](") { return html(section) }
+    let name = heading(section)
+    let link = first.split("](")[1].replace(")", "")
+    html(section.replace(first, "## $name")).replace(">$name</h2>", "><a href=\"$link\">$name</a></h2>")
+}
+
+// Markdown to HTML, with the Blood in it highlighted.
+priv fn html(text: str) -> str {
+    let out = ""
+    let part = ""
+    let in_blood = false
+    for line in text.lines() {
+        if !in_blood && line == "```blood" {
+            out.push(md.to_html_with(part, md.Options.plain()))
+            part = ""
+            in_blood = true
+        } else if in_blood && line == "```" {
+            out.push(highlight(part))
+            part = ""
+            in_blood = false
+        } else { part.push("$line\n") }
+    }
+    out.push(md.to_html_with(part, md.Options.plain()))
+    out
+}

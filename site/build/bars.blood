@@ -1,0 +1,35 @@
+/// Loading bars that compare the libraries, from `bench/results.jsonl`.
+namespace site
+
+@derive(std.Json)
+priv struct Run { library: str, what: str, ms: f64, triangles: u64, checksum: u64 }
+
+// One bar per library. The slowest is full width, and the others are to scale.
+priv fn bars(results: str, what: str) -> str fails { Problem } {
+    let names = ["bleeding-earcut", "earcut (Rust)", "earcut (JS)"]
+    let times: Vec<f64> = [0.0f64, 0.0, 0.0]
+    for line in results.lines() {
+        if line.is_empty() { continue }
+        let run = std.json.decode<Run>(line) catch { std.json.Bad { .. } => fail Problem { what: "bench/results.jsonl has a bad line: $line" } }
+        for i in 0..names.len() { if run.library == names[i] && run.what == what { times[i] = run.ms } }
+    }
+    let slowest: f64 = 0.0
+    for ms in times {
+        if ms == 0.0 { fail Problem { what: "bench/results.jsonl is missing a library for $what" } }
+        slowest = slowest.max(ms)
+    }
+    let out = "<div class=\"bars\">"
+    for i in 0..names.len() {
+        let part = (times[i] / slowest * 1000.0).round().to_u64()
+        out.push("<span>${names[i]}</span><span class=\"bar\"><i style=\"--part:${part.to_f64() / 1000.0}\"></i></span><span>${times[i].round().to_u64()} ms</span>")
+    }
+    out.push("</div>")
+    let work = match what {
+        "lakes" => "An island with 889 lakes"
+        "refine" => "That map, without thin triangles"
+        "standing" => "That map, standing up"
+        _ => "A map of 119,680 polygons"
+    }
+    out.push("<p class=\"faster\">$work.</p>")
+    out
+}

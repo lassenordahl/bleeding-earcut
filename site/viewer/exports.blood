@@ -1,0 +1,94 @@
+/// What `site/worker.js` can call. `view` is the number `view_new` returned.
+namespace viewer
+
+/// Makes a picture of the ear (0), the ear without its drops (1), a wall (2) or a city (3).
+/// Returns 0 if that fails.
+@export("view_new")
+pub fn start(what: u32) -> u64 {
+    let made: Option<Scene> = try Scene.new(match what {
+        0 => .Ear
+        2 => .Wall
+        3 => .City
+        _ => .EarAlone
+    })
+    let .Some(scene) = made else { return 0 }
+    std.hot.box_new<Scene>(move scene)
+}
+
+/// Sets the picture's size in pixels, and how many pixels wide each of its cells is.
+@export("view_resize")
+pub fn resize(view: u64, width: u32, height: u32, cell: u32) {
+    std.hot.with_box_mut<Scene, ()>(view) { mut s => s.resize(width.to_u64(), height.to_u64(), cell.to_u64()) }
+}
+
+/// Turns the room, in radians.
+@export("view_orbit")
+pub fn orbit(view: u64, turn: f32, tilt: f32) {
+    std.hot.with_box_mut<Scene, ()>(view) { mut s => s.orbit(turn, tilt) }
+}
+
+/// Moves to another view: 0 is diagonal, and 1 straight down. `now` skips the trip if 1.
+@export("view_from")
+pub fn look_from(view: u64, from: u32, now: u32) {
+    std.hot.with_box_mut<Scene, ()>(view) { mut s =>
+        s.look_from(from == 1)
+        if now == 1 { s.arrive() }
+    }
+}
+
+/// Starts a step: 0 joins the holes, 1 cuts the ears, 2 swaps edges, 3 stands it up, 4 cuts a moving
+/// shape, 5 makes it taller, 6 finds what's under the pointer, 7 makes a wall thicker.
+@export("view_show")
+pub fn show(view: u64, what: u32) {
+    std.hot.with_box_mut<Scene, ()>(view) { mut s =>
+        s.start(match what {
+            0 => .Holes
+            2 => .Swap
+            3 => .Stand
+            4 => .Ripple
+            5 => .Grow
+            6 => .Pick
+            7 => .Thicken
+            _ => .Cut
+        })
+    }
+}
+
+/// Holds the step at `count` of `view_total`.
+@export("view_hold")
+pub fn hold(view: u64, count: f32) {
+    std.hot.with_box_mut<Scene, ()>(view) { mut s => s.hold(count) }
+}
+
+/// What the step counts to.
+@export("view_total")
+pub fn total(view: u64) -> f32 { std.hot.with_box_mut<Scene, f32>(view) { mut s => s.total() } }
+
+/// How far it has counted.
+@export("view_count")
+pub fn count(view: u64) -> f32 { std.hot.with_box_mut<Scene, f32>(view) { mut s => s.total() * s.part() } }
+
+/// Points at something. `x` and `y` run from -1 to 1; anything outside lets go.
+@export("view_point")
+pub fn point(view: u64, x: f32, y: f32) {
+    std.hot.with_box_mut<Scene, ()>(view) { mut s =>
+        s.pointer = if x.abs() <= 1.0 && y.abs() <= 1.0 { .Some(math.Vec2.new(x, y)) } else { .None }
+    }
+}
+
+/// Moves on to `time`, in seconds, unless `paused` is 1. Returns 0 if that fails.
+@export("view_move")
+pub fn move_to(view: u64, time: f32, paused: u32) -> u32 {
+    std.hot.with_box_mut<Scene, u32>(view) { mut s =>
+        let moved: Option<()> = try s.move_to(time, paused == 1)
+        if moved.is_some() { 1 } else { 0 }
+    }
+}
+
+/// Draws the picture into `out`, as RGBA.
+@export("view_paint")
+pub fn paint(view: u64, mut out: [u8]) {
+    let scene = std.hot.box_take<Scene>(view)
+    scene.paint(mut out)
+    std.hot.box_put<Scene>(view, move scene)
+}

@@ -3,6 +3,7 @@ import { shapes } from "./shapes.mjs";
 
 const cuts = {
   map: (s) => earcut(s.points, s.holes),
+  small: (s) => earcut(s.points, s.holes),
   lakes: (s) => earcut(s.points, s.holes),
   refine: (s) => { const triangles = earcut(s.points, s.holes); refine(triangles, s.points); return triangles; },
   // earcut only looks at x and y. For anything standing up, its users pick the two coordinates that
@@ -26,7 +27,7 @@ function flatten3(points, end) {
 }
 
 for (const [what, cut] of Object.entries(cuts)) {
-  const set = shapes(what === "lakes" ? "lakes" : "map");
+  const set = shapes(what === "lakes" || what === "small" ? what : "map");
   if (what === "standing") for (const s of set) s.standing = s.points.flatMap((x, i) => (i % 2 ? [] : [x, 0, s.points[i + 1]]));
   let checksum = 0, ms = Infinity, triangles;
   for (const s of set) cut(s).forEach((p, i) => { checksum = (checksum + p * (i + 1)) >>> 0; });
@@ -36,5 +37,5 @@ for (const [what, cut] of Object.entries(cuts)) {
     for (const s of set) triangles += cut(s).length / 3;
     ms = Math.min(ms, performance.now() - t);
   }
-  console.log(JSON.stringify({ library: "earcut", what, ms: +ms.toFixed(2), triangles, checksum }));
+  console.log(JSON.stringify({ library: "earcut (JS)", what, ms: +ms.toFixed(2), triangles, checksum }));
 }

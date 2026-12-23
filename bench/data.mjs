@@ -40,7 +40,9 @@ function save(name, polygons, Coordinate = Float32Array) {
   console.log(`${name}: ${polygons.length} polygons, ${points.length / 2} points`);
 }
 
-save("map", readTiles(await mapbox("bench/tiles-fixture.bin")));
+const map = readTiles(await mapbox("bench/tiles-fixture.bin"));
+save("map", map);
+save("small", map.filter((rings) => rings.flat().length <= 12));
 save("lakes", [lakes()]);
 // Only for `bench/same.sh`: the polygons that earcut is tested with, turned four ways, then shapes
 // with touching holes and points along their sides, and messy ones that mostly cross themselves.

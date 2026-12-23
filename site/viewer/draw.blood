@@ -1,0 +1,417 @@
+/// Draws the pieces in a few dithered reds with a white outline, by casting a ray through each cell.
+namespace viewer
+
+// Where the light comes from. It moves to the front for polygons that stand up.
+priv fn light_of(s: Scene) -> math.Vec3 { math.Vec3.new(-0.48, 0.38 - 1.05 * std.f32.sin(s.tip), 0.79).normalize_or_zero() }
+
+// The order in which an 8 by 8 square of cells fills up as it gets brighter.
+priv const DITHER: [u8; 64] = [
+    0u8, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26,
+    12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22,
+    3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25,
+    15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21,
+]
+
+// What a cell can be, from dark to bright. The pattern above mixes each with the next.
+priv const REDS: [[u8; 3]; 11] = [
+    [0u8, 0, 0], [28, 3, 9], [56, 6, 18], [86, 11, 27], [119, 18, 36], [152, 24, 46]
+    [193, 41, 63], [234, 58, 80], [255, 83, 102], [255, 116, 129], [255, 150, 156]
+]
+
+/// Casts the rays, then fills `out` with RGBA.
+pub fn Scene.paint(mut s: Scene, mut out: [u8]) {
+    s.sun = light_of(s)
+    trace(mut s)
+    for y in 0..rows(s) {
+        for x in 0..columns(s) {
+            let pattern = (DITHER[y % 8 * 8 + x % 8].to_f32() + 0.5) / 64.0
+            let light = soft_light(s, x, y)
+            let red = if light > 0.0 { REDS[((light + 0.05) * 10.0 + pattern).min(10.0).to_u64()] } else { REDS[0] }
+            fill(s, mut out, x, y, red[0], red[1], red[2])
+        }
+    }
+    draw_outline(mut s, mut out)
+    draw_steps(s, mut out)
+}
+
+// A cell's light, blended with its neighbors on the same surface.
+priv fn soft_light(s: Scene, x: u64, y: u64) -> f32 {
+    let wide = columns(s)
+    let depth = s.depth[y * wide + x]
+    if !std.f32.is_finite(depth) { return 0.0 }
+    let sum: f32 = 0.0
+    let total: f32 = 0.0
+    for row in std.num.max(y, 1) - 1..std.num.min(y + 2, rows(s)) {
+        for column in std.num.max(x, 1) - 1..std.num.min(x + 2, wide) {
+            let at = row * wide + column
+            if (s.depth[at] - depth).abs() > 0.35 { continue }
+            let weight: f32 = if row == y { 1.0 } else { 0.33 }
+            if column != x { weight *= 0.33 }
+            sum += s.light[at] * weight
+            total += weight
+        }
+    }
+    sum / total
+}
+
+// Each cell on an outline spreads its ink over the pixels around it. Where enough gathers there's
+// a line, which is smoother than the cells are.
+priv fn draw_outline(mut s: Scene, mut out: [u8]) {
+    for ink in mut s.ink { ink = 0.0 }
+    let reach = s.cell * 2
+    let middle = (s.cell.to_f32() - 1.0) / 2.0
+    // How much ink lands on a pixel, by how far it is from the first one in reach.
+    let spread = [spread_at((i.to_f32() - reach.to_f32() - middle) / s.cell.to_f32()) for i in 0..reach * 2 + s.cell]
+    for y in 0..rows(s) {
+        for x in 0..columns(s) {
+            if !is_outline(s, x, y) { continue }
+            for i in 0..spread.len() {
+                let row = y * s.cell + i
+                if row < reach || row - reach >= s.height { continue }
+                for j in 0..spread.len() {
+                    let column = x * s.cell + j
+                    if column < reach || column - reach >= s.width { continue }
+                    s.ink[(row - reach) * s.width + column - reach] += spread[i] * spread[j]
+                }
+            }
+        }
+    }
+    for y in 0..s.height {
+        for x in 0..s.width {
+            let ink = s.ink[y * s.width + x]
+            if ink > 0.18 { blend(s, mut out, x.to_f32(), y.to_f32(), smooth((ink - 0.18) / 0.44) * 0.96) }
+        }
+    }
+}
+
+// A bell curve that adds up to 1 over the cells.
+priv fn spread_at(cells: f32) -> f32 { std.f32.exp(0.0 - cells * cells / 0.9) * 0.5947 }
+
+// Casts every other cell, like the dark squares of a chessboard. A cell between four that agree is
+// their average, and the rest are cast too.
+priv fn trace(mut s: Scene) {
+    let wide = columns(s)
+    let tall = rows(s)
+    let fan = fan_of(s)
+    for odd in 0..2 {
+        for y in 0..tall {
+            let last = Shadow { lit: false, depth: std.f32.INFINITY, turn: 0 }
+            for x in 0..wide {
+                if (x + y) % 2 != odd { continue }
+                let at = y * wide + x
+                let ray = fan.ray(x.to_f32() + 0.5, y.to_f32() + 0.5)
+                if odd == 0 || !fill_in(mut s, x, y) { cast(mut s, at, ray, mut last) }
+            }
+        }
+    }
+}
+
+// Whether the last cell cast was in the light, how far away it was, and how many have shared it.
+@derive(Copy)
+priv struct Shadow { lit: bool, depth: f32, turn: u64 }
+
+priv fn cast(mut s: Scene, at: u64, ray: math.Ray, mut last: Shadow) {
+    s.light[at] = 0.0
+    s.depth[at] = std.f32.INFINITY
+    let .Some(hit) = s.bvh.raycast(ray) else { return }
+    let point = ray.at(hit.t)
+    let depth = point.distance(s.eye)
+    let n = if hit.side == bloodvh.Side.Front { hit.normal } else { hit.normal.neg() }
+    // Every other cell shares the last one's shadow, which halves the shadow rays.
+    let shared = last.turn % 2 == 1 && (last.depth - depth).abs() < 0.3
+    let lit = if shared { last.lit } else { !s.bvh.occluded(math.Ray.new(point.add(n.scale(0.007)), s.sun)) }
+    last = Shadow { lit, depth, turn: if shared { 0 } else { 1 } }
+    let top = s.solid.top[hit.triangle.to_u64()]
+    let round = if top == NONE { n } else { s.solid.tiles[top.to_u64()].round_at(point) }
+    s.light[at] = 0.1 + if lit { round.dot(s.sun).max(0.0) * 0.78 * lamp(s, point) } else { 0.0 }
+    s.depth[at] = depth
+}
+
+// A lamp that wanders over the room, so that a flat top isn't all one red.
+priv fn lamp(s: Scene, p: math.Vec3) -> f32 {
+    let wide = s.room.max.x
+    let from = math.Vec2.new(wide * 0.55 * std.f32.sin(s.time * 0.35 - 0.9), 1.2 * std.f32.cos(s.time * 0.27))
+    let far = math.Vec2.new(p.x, p.y).distance(from) / (wide * 1.25)
+    1.14 - 0.6 * smooth(far)
+}
+
+// Averages the four cells around this one, unless they're at an edge or on different surfaces.
+priv fn fill_in(mut s: Scene, x: u64, y: u64) -> bool {
+    let wide = columns(s)
+    if x == 0 || y == 0 || x + 1 == wide || y + 1 == rows(s) { return false }
+    let at = y * wide + x
+    let around: [u64; 4] = [at - wide, at - 1, at + 1, at + wide]
+    let first = s.depth[around[0]]
+    let light: f32 = 0.0
+    let depth: f32 = 0.0
+    for i in 0..4 {
+        let next = s.depth[around[i]]
+        // Four misses agree too, and average to a miss.
+        if next != first && !((next - first).abs() < 0.3) { return false }
+        light += s.light[around[i]] / 4.0
+        depth += next / 4.0
+    }
+    s.light[at] = light
+    s.depth[at] = depth
+    true
+}
+
+// Every cell's ray. They change evenly across the picture, so three corners give them all.
+priv struct Fan { first: math.Ray, right: math.Ray, down: math.Ray }
+
+priv fn fan_of(s: Scene) -> Fan {
+    let first = bloodvh.screen_ray(s.inverse, -1.0, 1.0)
+    Fan {
+        first
+        right: step(first, bloodvh.screen_ray(s.inverse, 1.0, 1.0), columns(s))
+        down: step(first, bloodvh.screen_ray(s.inverse, -1.0, -1.0), rows(s))
+    }
+}
+
+priv fn step(from: math.Ray, to: math.Ray, count: u64) -> math.Ray {
+    let part = 1.0 / count.to_f32()
+    math.Ray.new(to.origin.sub(from.origin).scale(part), to.dir.sub(from.dir).scale(part))
+}
+
+priv fn Fan.ray(fan: Fan, x: f32, y: f32) -> math.Ray {
+    math.Ray.new(
+        fan.first.origin.add(fan.right.origin.scale(x)).add(fan.down.origin.scale(y)),
+        fan.first.dir.add(fan.right.dir.scale(x)).add(fan.down.dir.scale(y)),
+    )
+}
+
+// Whether something much nearer starts right beside this cell.
+priv fn is_outline(s: Scene, x: u64, y: u64) -> bool {
+    let wide = columns(s)
+    let at = y * wide + x
+    let near = s.depth[at] - 0.35
+    if x > 0 && s.depth[at - 1] < near { return true }
+    if x + 1 < wide && s.depth[at + 1] < near { return true }
+    if y > 0 && s.depth[at - wide] < near { return true }
+    y + 1 < rows(s) && s.depth[at + wide] < near
+}
+
+priv fn fill(s: Scene, mut out: [u8], x: u64, y: u64, red: u8, green: u8, blue: u8) {
+    for row in y * s.cell..std.num.min((y + 1) * s.cell, s.height) {
+        for column in x * s.cell..std.num.min((x + 1) * s.cell, s.width) {
+            let at = (row * s.width + column) * 4
+            out[at] = red
+            out[at + 1] = green
+            out[at + 2] = blue
+            out[at + 3] = 255
+        }
+    }
+}
+
+priv fn draw_steps(s: Scene, mut out: [u8]) {
+    draw_box(s, mut out, s.room, 1.0, 2)
+    match s.show {
+        .Holes => draw_slits(s, mut out)
+        .Cut => draw_ear(s, mut out)
+        .Swap => {
+            let which = (s.part() * s.plan.swaps.len().to_f32()).to_u64()
+            if which > 0 && which < s.plan.swaps.len() {
+                draw_top(s, mut out, s.plan.swaps[which - 1].one)
+                draw_top(s, mut out, s.plan.swaps[which - 1].two)
+            }
+        }
+        .Stand => {
+            draw_flat(s, mut out)
+            draw_arrow(s, mut out)
+        }
+        .Thicken => draw_arrow(s, mut out)
+        _ => {}
+    }
+    if s.pointer.is_some() || s.show == Show.Pick { draw_picked(s, mut out) }
+}
+
+// Each hole looks left from its leftmost corner, and gets joined to what it finds.
+priv fn draw_slits(s: Scene, mut out: [u8]) {
+    let at = place(s)
+    let up = s.shapes[0].height + 0.02
+    let got = s.part() * s.plan.slits.len().to_f32()
+    for i in 0..s.plan.slits.len() {
+        let slit = s.plan.slits[i]
+        let part = got - i.to_f32()
+        if part <= 0.0 { continue }
+        let from = at.at(slit.from, up)
+        if part < 0.98 {
+            let wall = math.Vec2.new(mix(slit.from.x, slit.wall, smooth(part / 0.45)), slit.from.y)
+            line(s, mut out, from, at.at(wall, up), 0.55, 1)
+            draw_dot(s, mut out, at.at(wall, up), 5)
+        }
+        if part > 0.5 {
+            let to = math.Vec2.new(mix(slit.from.x, slit.to.x, smooth((part - 0.5) / 0.4)), mix(slit.from.y, slit.to.y, smooth((part - 0.5) / 0.4)))
+            line(s, mut out, from, at.at(to, up), 1.0, 2)
+            draw_dot(s, mut out, at.at(to, up), 9)
+        }
+        draw_dot(s, mut out, from, 9)
+    }
+}
+
+// The ear that's being cut.
+priv fn draw_ear(s: Scene, mut out: [u8]) {
+    let count = s.plan.triangles.len() / 3
+    let which = (s.part() * count.to_f32()).to_u64()
+    if which < count && (which > 0 || s.held.is_some() || s.into > 0.1) { draw_top(s, mut out, which) }
+}
+
+// The outline of a piece's top.
+priv fn draw_top(s: Scene, mut out: [u8], which: u64) {
+    if which >= s.solid.tiles.len() { return }
+    let up = s.solid.tiles[which].normal.scale(0.015)
+    for i in 0..3 {
+        line(s, mut out, s.solid.tiles[which].corners[i].add(up), s.solid.tiles[which].corners[(i + 1) % 3].add(up), 1.0, 2)
+    }
+}
+
+// The flat picture that gets cut: what's left without the direction the polygon faces the most.
+priv fn draw_flat(s: Scene, mut out: [u8]) {
+    let normal = place(s).normal()
+    let on_floor = normal.z >= normal.y.abs()
+    for tile in s.solid.tiles {
+        for i in 0..3 {
+            let a = tile.corners[i]
+            let b = tile.corners[(i + 1) % 3]
+            if on_floor {
+                line(s, mut out, math.Vec3.new(a.x, a.y, 0.0), math.Vec3.new(b.x, b.y, 0.0), 0.4, 1)
+            } else {
+                line(s, mut out, math.Vec3.new(a.x, s.room.max.y, a.z), math.Vec3.new(b.x, s.room.max.y, b.z), 0.4, 1)
+            }
+        }
+    }
+}
+
+// Which way the first polygon faces.
+priv fn draw_arrow(s: Scene, mut out: [u8]) {
+    let at = place(s)
+    let from = at.at(if s.what == What.Wall { math.Vec2.new(0.05, 0.3) } else { math.Vec2.new(-0.6, 0.75) }, height_of(s, 0) + 0.01)
+    let to = from.add(at.normal().scale(1.25))
+    line(s, mut out, from, to, 1.0, 2)
+    draw_dot(s, mut out, from, 9)
+    let back = at.normal().scale(-0.28)
+    let aside = math.Vec3.X.scale(0.16)
+    line(s, mut out, to, to.add(back).add(aside), 1.0, 2)
+    line(s, mut out, to, to.add(back).sub(aside), 1.0, 2)
+}
+
+// The piece under the pointer, or the whole building.
+priv fn draw_picked(s: Scene, mut out: [u8]) {
+    let ray = picked(s)
+    let .Some(hit) = s.bvh.raycast(ray) else { return }
+    let at = ray.at(hit.t)
+    if s.show != Show.Pick {
+        let top = s.solid.top[hit.triangle.to_u64()]
+        if top != NONE { draw_top(s, mut out, top.to_u64()) }
+        return
+    }
+    let shape = s.solid.tiles[hit.triangle.to_u64() / 8].shape
+    let up = s.shapes[shape].height + 0.14
+    for ring in s.shapes[shape].rings {
+        for i in 0..ring.len() {
+            let a = ring[i]
+            let b = ring[(i + 1) % ring.len()]
+            line(s, mut out, a.extend(up), b.extend(up), 1.0, 3)
+        }
+    }
+    if s.pointer.is_none() { line(s, mut out, ray.origin, at, 0.8, 1) }
+    draw_dot(s, mut out, at, 11)
+}
+
+// The ray under the pointer, or from a corner of the room to a spot that wanders over the city.
+priv fn picked(s: Scene) -> math.Ray {
+    if s.pointer is .Some(p) { return bloodvh.screen_ray(s.inverse, p.x, p.y) }
+    let from = math.Vec3.new(s.room.min.x, s.room.min.y, s.room.max.z)
+    let to = math.Vec3.new(2.6 * std.f32.sin(s.time * 0.45), 1.3 * std.f32.sin(s.time * 0.8), 0.9)
+    math.Ray.new(from, to.sub(from).normalize_or_zero())
+}
+
+priv fn draw_box(s: Scene, mut out: [u8], box: math.Aabb, strength: f32, thick: u64) {
+    // Corners are numbered by which of x, y and z are at their far end.
+    for from in 0..8 {
+        for axis in [1u64, 2, 4] {
+            if from & axis == 0 { line(s, mut out, box_corner(box, from), box_corner(box, from | axis), strength, thick) }
+        }
+    }
+}
+
+priv fn box_corner(box: math.Aabb, which: u64) -> math.Vec3 {
+    math.Vec3.new(
+        if which & 1 == 0 { box.min.x } else { box.max.x },
+        if which & 2 == 0 { box.min.y } else { box.max.y },
+        if which & 4 == 0 { box.min.z } else { box.max.z },
+    )
+}
+
+priv fn draw_dot(s: Scene, mut out: [u8], at: math.Vec3, wide: u64) {
+    let q = s.view.mul_vec4(at.extend(1.0))
+    if q.w < NEAR { return }
+    let p = on_screen(s, q)
+    let half = wide.to_f32() / 2.0
+    for y in 0..wide { for x in 0..wide { blend(s, mut out, p.x + x.to_f32() - half, p.y + y.to_f32() - half, 1.0) } }
+}
+
+// Draws the part of a line that's in the picture. Whatever is behind the mesh is faint.
+priv fn line(s: Scene, mut out: [u8], from: math.Vec3, to: math.Vec3, strength: f32, thick: u64) {
+    let a = s.view.mul_vec4(from.extend(1.0))
+    let b = s.view.mul_vec4(to.extend(1.0))
+    let start: f32 = 0.0
+    let end: f32 = 1.0
+    for side in 0..5 {
+        let p = within(a, side)
+        let q = within(b, side)
+        if p < 0.0 && q < 0.0 { return }
+        if p < 0.0 { start = start.max(p / (p - q)) }
+        if q < 0.0 { end = end.min(p / (p - q)) }
+    }
+    if start >= end { return }
+    let first = a.add(b.sub(a).scale(start))
+    let last = a.add(b.sub(a).scale(end))
+    let p = on_screen(s, first)
+    let q = on_screen(s, last)
+    let steps = (q.x - p.x).abs().max((q.y - p.y).abs()).max(1.0)
+    for i in 0..=steps.to_u64() {
+        let part = i.to_f32() / steps
+        let x = p.x + (q.x - p.x) * part
+        let y = p.y + (q.y - p.y) * part
+        // Even steps on the picture are longer the farther away they are.
+        let along = part * first.w / (last.w + (first.w - last.w) * part)
+        let at = from.lerp(to, start + (end - start) * along)
+        let shown = if is_hidden(s, x, y, at.distance(s.eye)) { strength * 0.25 } else { strength }
+        for down in 0..thick { for right in 0..thick { blend(s, mut out, x + right.to_f32(), y + down.to_f32(), shown) } }
+    }
+}
+
+// How far a point is past the near side of the view, or inside one of its other four. Below 0 is
+// out of the picture.
+priv fn within(q: math.Vec4, side: u64) -> f32 {
+    match side {
+        0 => q.w - NEAR
+        1 => q.w - q.x
+        2 => q.w + q.x
+        3 => q.w - q.y
+        _ => q.w + q.y
+    }
+}
+
+priv fn is_hidden(s: Scene, x: f32, y: f32, distance: f32) -> bool {
+    if !(x >= 0.0 && y >= 0.0 && x < s.width.to_f32() && y < s.height.to_f32()) { return true }
+    s.depth[y.to_u64() / s.cell * columns(s) + x.to_u64() / s.cell] < distance - 0.08
+}
+
+priv fn blend(s: Scene, mut out: [u8], x: f32, y: f32, strength: f32) {
+    if !(x >= 0.0 && y >= 0.0 && x < s.width.to_f32() && y < s.height.to_f32()) { return }
+    let at = (y.to_u64() * s.width + x.to_u64()) * 4
+    for channel in 0..3 {
+        let under = out[at + channel].to_f32()
+        out[at + channel] = (under + (255.0 - under) * strength).to_u8()
+    }
+}
+
+// In pixels.
+priv fn on_screen(s: Scene, q: math.Vec4) -> math.Vec2 {
+    math.Vec2.new((q.x / q.w + 1.0) * 0.5 * s.width.to_f32(), (1.0 - q.y / q.w) * 0.5 * s.height.to_f32())
+}
+
+// How close to the camera things can be seen.
+priv const NEAR: f32 = 0.08

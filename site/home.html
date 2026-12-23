@@ -1,0 +1,47 @@
+<main class="stage">
+<header>
+<h1>bleeding-earcut</h1>
+<p>A polygon triangulation library written in <a href="https://blood-lang.org">Blood</a>.</p>
+<p><a href="./docs/">Docs</a> · <a href="https://github.com/lassenordahl/bleeding-earcut">GitHub</a></p>
+</header>
+<figure class="scene">
+<canvas data-what="0" data-show="0" tabindex="0" role="img" aria-label="A red ear and three drops being cut into triangles, drawn by casting rays. Drag or use the arrow keys to turn it."></canvas>
+</figure>
+<label class="slider"><span>Holes</span> <input type="range" min="0" max="3" step="any" value="0"> <output>0</output></label>
+<ol class="steps is-playing">
+<li class="is-on" data-show="0" data-counts="Holes"><h2><button aria-pressed="true">Join the holes</button></h2>
+<p>Cut a slit from each hole to the edge.</p>
+{bars lakes}</li>
+<li data-show="1" data-counts="Cuts"><h2><button aria-pressed="false">Cut the ears</button></h2>
+<p>An ear is a corner with nothing in it.</p>
+{bars map}</li>
+<li data-show="2" data-counts="Swaps"><h2><button aria-pressed="false">Swap edges</button></h2>
+<p>Trade edges to get fatter triangles.</p>
+{bars refine}</li>
+<li data-show="3" data-counts="Degrees"><h2><button aria-pressed="false">Stand it up</button></h2>
+<p>Look at it straight on, then cut.</p>
+{bars standing}</li>
+</ol>
+</main>
+<section class="principles">
+<h2>Principles</h2>
+<dl>
+<div><dt>The same cuts</dt><dd>Every triangle on that map matches Mapbox's earcut, number for number.</dd></div>
+<div><dt>Any direction</dt><dd>Walls and roofs go in as they are. There's nothing to flatten first.</dd></div>
+<div><dt>No cracks</dt><dd>Ask for conforming cuts, and neighbors share every point.</dd></div>
+<div><dt>No new memory</dt><dd>A cutter that has seen a polygon this big never allocates again.</dd></div>
+</dl>
+</section>
+<section class="examples">
+<h2>Examples</h2>
+<div class="shapes">
+<figure><canvas data-what="1" data-show="1" role="img" aria-label="An ear with holes being cut into triangles"></canvas></figure>{code outline}
+<figure><canvas data-what="2" data-show="7" role="img" aria-label="A wall with a window and a door in it, getting thicker"></canvas></figure>{code wall}
+<figure><canvas data-what="3" data-show="6" role="img" aria-label="A small city, with the building under the pointer outlined"></canvas></figure>{code pick}
+<figure><canvas data-what="1" data-show="4" role="img" aria-label="An ear that sways while it's cut again for every frame"></canvas></figure>{code ripple}
+</div>
+</section>
+<footer class="other">
+<p>Ear clipping as <a href="https://github.com/mapbox/earcut">Mapbox's earcut</a> does it. The rays in these pictures are cast by <a href="https://lassenordahl.github.io/bloodvh/">bloodvh</a>.</p>
+</footer>
+<script type="module" src="./{assets}/home.js"></script>

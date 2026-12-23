@@ -45,8 +45,10 @@ fn main() {
     let mut earcut: Earcut<f64> = Earcut::new();
     let mut refiner = Refiner::new();
     let map = read("map");
+    let small = read("small");
     let lakes = read("lakes");
     report("map", &map, |s, out| earcut.earcut(s.points.iter().map(|p| p.map(f64::from)), &s.holes, out));
+    report("small", &small, |s, out| earcut.earcut(s.points.iter().map(|p| p.map(f64::from)), &s.holes, out));
     report("lakes", &lakes, |s, out| earcut.earcut(s.points.iter().map(|p| p.map(f64::from)), &s.holes, out));
     let mut points: Vec<[f64; 2]> = Vec::new();
     report("refine", &map, |s, out| {
