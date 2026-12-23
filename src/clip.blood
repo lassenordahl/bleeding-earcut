@@ -70,7 +70,7 @@ priv fn cut_ears(mut nodes: [Node], mut blockers: Blockers, mut out: Vec<u32>, m
         } else {
             if inside != NONE {
                 b.slot = inside | STICKS_OUT
-                nodes[ear.to_u64()].slot = b.slot
+                nodes[ear.to_u64()] = b
             }
             ear = b.next
             if ear == stop { break }
@@ -124,8 +124,9 @@ priv fn find_blockers(mut nodes: [Node], mut blockers: Blockers, start: u32) {
     let prev = nodes[n.prev.to_u64()]
     while true {
         let next = nodes[n.next.to_u64()]
-        let slot = if area(prev, n, next) >= 0.0 { add_blocker(mut blockers, n.x, n.y) } else { NONE }
-        nodes[p.to_u64()].slot = slot
+        n.slot = if area(prev, n, next) >= 0.0 { add_blocker(mut blockers, n.x, n.y) } else { NONE }
+        // All of it, because reading a corner right after changing a part of it is slow.
+        nodes[p.to_u64()] = n
         p = n.next
         if p == start { break }
         prev = n

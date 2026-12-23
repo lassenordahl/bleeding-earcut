@@ -207,8 +207,10 @@ priv fn add_ring(mut c: Cutter, from: u64, to: u64, clockwise: bool) -> u32 {
     if clockwise != (sum > 0.0) {
         for i in from..to {
             let n = c.nodes[i]
-            c.nodes[i].prev = n.next
-            c.nodes[i].next = n.prev
+            let before = n.prev
+            n.prev = n.next
+            n.next = before
+            c.nodes[i] = n
         }
         last = from.to_u32()
     }

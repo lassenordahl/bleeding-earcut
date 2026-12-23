@@ -29,7 +29,9 @@ priv struct Boxes {
 
 priv const GONE: f64 = std.f64.NAN
 // Up to this many fours, looking at all of them is quicker than looking at boxes.
-priv const FLAT: u64 = 6
+priv const FLAT: u64 = 2
+// Up to this many groups of four boxes, looking at all of them is quicker than going down the tree.
+priv const WIDE: u64 = 16
 // The top level has at most this many groups of four boxes.
 priv const TOP: u64 = 3
 
@@ -208,9 +210,20 @@ priv fn Ear.meets(e: Ear, b: Boxes) -> u32 {
 
 // The slot of a corner that stops an ear from being cut, or NONE.
 priv fn blocker_of(b: Blockers, ear: Ear) -> u32 {
-    if b.boxed > 0 {
-        let slot = b.blocker_in_boxes(ear)
+    if b.boxed > WIDE * 4 {
+        let slot = b.blocker_in_tree(ear)
         if slot != NONE { return slot }
+    } else if b.boxed > 0 {
+        // Look at every box first and only then into the ones it meets. That's more boxes than going
+        // down the tree, but the processor knows what comes next.
+        let found: u64 = 0
+        for group in 0..(b.boxed + 3) / 4 { found = found | ear.meets(b.boxes[group]).to_u64() << (group * 4) }
+        while found != 0 {
+            let four = found.trailing_zeros()
+            found = found & (found - 1)
+            let lanes = ear.holds(b, four)
+            if lanes != 0 { return (four * 4).to_u32() + lanes.trailing_zeros() }
+        }
     }
     for i in b.boxed..b.x.len() / 4 {
         let found = ear.holds(b, i)
@@ -219,8 +232,7 @@ priv fn blocker_of(b: Blockers, ear: Ear) -> u32 {
     NONE
 }
 
-@inline(always)
-priv fn Blockers.blocker_in_boxes(b: Blockers, ear: Ear) -> u32 {
+priv fn Blockers.blocker_in_tree(b: Blockers, ear: Ear) -> u32 {
     // Groups of boxes still to look at: which level, and which group in it. Each level leaves at
     // most three behind.
     let stack: [u64; 64] = [0u64; 64]
