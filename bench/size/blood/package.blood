@@ -3,7 +3,7 @@ Package {
     name: "size"
     src: "."
     entry: "size.query"
-    deps: [Dep { name: "bleeding-earcut", caps: [] }, Dep { name: "math", source: .Blood, caps: [] }]
+    deps: [Dep { name: "bleeding_earcut", caps: [] }, Dep { name: "math", source: .Blood, caps: [] }]
     caps: []
     ffi: Ffi { symbols: ["query"] }
 }

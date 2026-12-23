@@ -15,11 +15,11 @@ nothing is left.
 ## Install
 
 ```sh
-blood pkg add github:lassenordahl/bleeding-earcut@v0.1.0
+blood pkg add github:lassenordahl/bleeding-earcut@v0.1.0 --name=bleeding_earcut
 blood pkg add math
 ```
 
-In code it's `bleeding_earcut`, because names there can't have a hyphen.
+It's `bleeding_earcut` to Blood, because names there can't have a hyphen.
 
 ## Use
 

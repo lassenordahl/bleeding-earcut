@@ -1,6 +1,6 @@
 /// Cuts polygons into triangles: flat or in 3D, with holes.
 Package {
-    name: "bleeding-earcut"
+    name: "bleeding_earcut"
     version: "0.1.0"
     src: "src"
     deps: [Dep { name: "math", source: .Blood }]

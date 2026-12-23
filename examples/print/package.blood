@@ -3,5 +3,5 @@ Package {
     name: "print"
     src: "."
     entry: "print.main"
-    deps: [Dep { name: "bleeding-earcut", caps: [] }, Dep { name: "math", source: .Blood, caps: [] }]
+    deps: [Dep { name: "bleeding_earcut", caps: [] }, Dep { name: "math", source: .Blood, caps: [] }]
 }

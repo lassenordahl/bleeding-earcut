@@ -1,6 +1,7 @@
 # Working on bleeding-earcut
 
-The name is always lowercase: bleeding-earcut. In code it's `bleeding_earcut`.
+The name is always lowercase: bleeding-earcut. In code, and as a package,
+it's `bleeding_earcut`: Blood won't install a name with a hyphen.
 
 | Where | What |
 |---|---|
@@ -37,4 +38,5 @@ The name is always lowercase: bleeding-earcut. In code it's `bleeding_earcut`.
 - A `Cutter` that cuts the same polygon again must not allocate.
 - 0.1.x only adds and fixes. A breaking change means 0.2.0.
 - To release: update `version` in `package.blood`, `CHANGELOG.md` and the README's install line,
-  then push a tag such as `v0.1.1`.
+  push, try that line in an empty project with the commit instead of the tag, and only then push a
+  tag such as `v0.1.1`.
