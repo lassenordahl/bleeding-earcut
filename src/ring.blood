@@ -11,9 +11,12 @@ priv struct Node {
     priv i: u32
     priv prev: u32
     priv next: u32
-    // Which block it's in while holes are joined, then which slot it has among the blockers.
+    // While holes are joined, the number of the side that ends here. After that, a dent has its slot among the blockers,
+    // and a corner that sticks out has STICKS_OUT and the slot of what last stopped it.
     priv slot: u32
 }
+
+priv const STICKS_OUT: u32 = 0x80000000
 
 priv const NONE: u32 = std.u32.MAX
 
@@ -186,7 +189,7 @@ priv fn tidy(mut c: Cutter, start: u32, until: u32) -> u32 {
             c.tidied = true
             if c.keep { c.drop_between(p, n, prev, next) }
             unlink(mut c.nodes, p)
-            if c.joining { grow_block(mut c, prev.slot, next) }
+            if c.joining { drop_side(mut c.sides, n, prev, next) }
             p = n.prev
             again = true
         } else if whole || p != end {

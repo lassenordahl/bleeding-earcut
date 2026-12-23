@@ -55,9 +55,26 @@ priv fn time(what: str, set: Shapes, options: bloodcut.Options) needs { std.sys.
     std.sys.Stdio.write_out("{\"library\":\"bloodcut\",\"what\":\"$what\",\"ms\":$ms,\"triangles\":$count,\"checksum\":$sum}\n")?
 }
 
+// Writes every triangle, for `bench/js/same.mjs` to compare with earcut's.
+priv fn save(what: str, set: Shapes) needs { std.sys.Host } fails { std.sys.IoError, bloodcut.Error } {
+    let cutter = bloodcut.Cutter.new()
+    let out = std.bytes.Bytes.new()
+    for shape in set.shapes {
+        let triangles = cutter.triangulate(set.points[shape.from..shape.to], shape.holes)?
+        out.push_u32_le(triangles.len().to_u32())
+        for i in triangles { out.push_u32_le(i) }
+    }
+    std.sys.Fs.write("bench/data/$what.cut", std.bytes.Bytes.into_vec(out))?
+}
+
+// With names of files in `bench/data`, only times those. With `save` in front, only saves the
+// triangles.
 pub fn main() needs { std.sys.Host } fails { std.sys.IoError, bloodcut.Error } {
-    let map = read("map")?
-    let lakes = read("lakes")?
-    time("map", map, bloodcut.Options {})?
-    time("lakes", lakes, bloodcut.Options {})?
+    let names = std.os.args()
+    if names.is_empty() { names = ["map".clone(), "lakes".clone()] }
+    for name in names {
+        if name == "save" { continue }
+        let set = read(name)?
+        if names[0] == "save" { save(name, set)? } else { time(name, set, bloodcut.Options {})? }
+    }
 }

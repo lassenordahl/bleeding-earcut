@@ -43,7 +43,7 @@ pub struct Cutter {
     // Halves of a ring that had to be split, still to be cut.
     priv waiting: Vec<u32> = []
     priv holes: Vec<u32> = []
-    priv blocks: Vec<Block> = []
+    priv sides: Sides = Sides {}
     // Points on straight sides, only kept for `Options.conforming`.
     priv keep: bool = false
     priv chains: Vec<Chain> = []
