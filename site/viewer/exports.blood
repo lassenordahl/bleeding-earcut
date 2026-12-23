@@ -1,16 +1,11 @@
-/// What `site/worker.js` can call. `view` is the number `view_new` returned.
+/// What `site/worker.js` can call for the pictures in a room. The other scenes have functions like
+/// these in their own files. `view` is the number `view_new` returned.
 namespace viewer
 
-/// Makes a picture of the ear (0), the ear without its drops (1), a wall (2) or a city (3).
-/// Returns 0 if that fails.
+/// Makes a picture of an artery (0) or a wall (1). Returns 0 if that fails.
 @export("view_new")
 pub fn start(what: u32) -> u64 {
-    let made: Option<Scene> = try Scene.new(match what {
-        0 => .Ear
-        2 => .Wall
-        3 => .City
-        _ => .EarAlone
-    })
+    let made: Option<Scene> = try Scene.new(if what == 0 { What.Artery } else { What.Wall })
     let .Some(scene) = made else { return 0 }
     std.hot.box_new<Scene>(move scene)
 }
@@ -37,7 +32,7 @@ pub fn look_from(view: u64, from: u32, now: u32) {
 }
 
 /// Starts a step: 0 joins the holes, 1 cuts the ears, 2 swaps edges, 3 stands it up, 4 cuts a moving
-/// shape, 5 makes it taller, 6 finds what's under the pointer, 7 makes a wall thicker.
+/// shape, 5 makes it taller, 6 makes a wall thicker.
 @export("view_show")
 pub fn show(view: u64, what: u32) {
     std.hot.with_box_mut<Scene, ()>(view) { mut s =>
@@ -47,26 +42,11 @@ pub fn show(view: u64, what: u32) {
             3 => .Stand
             4 => .Ripple
             5 => .Grow
-            6 => .Pick
-            7 => .Thicken
+            6 => .Thicken
             _ => .Cut
         })
     }
 }
-
-/// Holds the step at `count` of `view_total`.
-@export("view_hold")
-pub fn hold(view: u64, count: f32) {
-    std.hot.with_box_mut<Scene, ()>(view) { mut s => s.hold(count) }
-}
-
-/// What the step counts to.
-@export("view_total")
-pub fn total(view: u64) -> f32 { std.hot.with_box_mut<Scene, f32>(view) { mut s => s.total() } }
-
-/// How far it has counted.
-@export("view_count")
-pub fn count(view: u64) -> f32 { std.hot.with_box_mut<Scene, f32>(view) { mut s => s.total() * s.part() } }
 
 /// Points at something. `x` and `y` run from -1 to 1; anything outside lets go.
 @export("view_point")

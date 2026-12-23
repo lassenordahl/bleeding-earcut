@@ -1,0 +1,241 @@
+/// The front page's arteries: a network that fills the window, cut again for every frame. It branches
+/// out from one trunk, and each artery is as wide as the ones it feeds call for.
+namespace viewer
+
+pub struct Network {
+    priv picture: Picture = Picture { outline: 0.9 }
+    priv tissue: Tissue = Tissue {}
+    priv sheets: Vec<Sheet> = []
+    priv cutter: bleeding_earcut.Cutter = bleeding_earcut.Cutter.new()
+    priv time: f32 = 0.0
+    // Where the pointer is, in pixels.
+    priv touch: Option<math.Vec2> = .None
+    // The words on the page, which the arteries grow around.
+    priv words: math.Vec4 = math.Vec4 { x: 0.0, y: 0.0, z: 0.0, w: 0.0 }
+}
+
+@export("network_new")
+pub fn network_new() -> u64 { std.hot.box_new<Network>(Network {}) }
+
+/// Where the words on the page are, in pixels. Call it before `network_resize`.
+@export("network_words")
+pub fn network_words(view: u64, left: f32, top: f32, right: f32, bottom: f32) {
+    std.hot.with_box_mut<Network, ()>(view) { mut n => n.words = math.Vec4.new(left, top, right, bottom) }
+}
+
+@export("network_resize")
+pub fn network_resize(view: u64, width: u32, height: u32, cell: u32) {
+    std.hot.with_box_mut<Network, ()>(view) { mut n =>
+        n.picture.resize(width.to_u64(), height.to_u64(), cell.to_u64())
+        n.tissue = Tissue.new(width.to_u64(), height.to_u64(), 4.0, 16.0, grow(width.to_f32(), height.to_f32(), n.words))
+    }
+}
+
+@export("network_point")
+pub fn network_point(view: u64, x: f32, y: f32) {
+    std.hot.with_box_mut<Network, ()>(view) { mut n =>
+        n.touch = if x.abs() <= 1.0 && y.abs() <= 1.0 {
+            .Some(math.Vec2.new((x + 1.0) * 0.5 * n.picture.width.to_f32(), (1.0 - y) * 0.5 * n.picture.height.to_f32()))
+        } else { .None }
+    }
+}
+
+/// Moves on to `time`, in seconds, and traces the walls.
+@export("network_move")
+pub fn network_move(view: u64, time: f32) {
+    std.hot.with_box_mut<Network, ()>(view) { mut n =>
+        n.time = time
+        n.tissue.pulse(time, 0.34, n.touch)
+        n.tissue.shade()
+        n.sheets = n.tissue.trace()
+    }
+}
+
+/// Cuts what `network_move` traced into triangles. It's on its own so that it can be timed.
+@export("network_cut")
+pub fn network_cut(view: u64) {
+    std.hot.with_box_mut<Network, ()>(view) { mut n =>
+        for sheet in mut n.sheets {
+            let cut: Option<Vec<u32>> = try cut_sheet(mut n.cutter, sheet)
+            sheet.triangles = cut ?? []
+        }
+    }
+}
+
+priv fn cut_sheet(mut cutter: bleeding_earcut.Cutter, s: Sheet) -> Vec<u32> fails { bleeding_earcut.Error } {
+    cutter.triangulate(s.points, s.holes, bleeding_earcut.Options { refine: true })?.to_vec()
+}
+
+/// How many points (0), holes (1) or triangles (2) the last cut had.
+@export("network_count")
+pub fn network_count(view: u64, what: u32) -> u32 {
+    std.hot.with_box_mut<Network, u32>(view) { mut n => count_in(n.sheets, what) }
+}
+
+priv fn count_in(sheets: Vec<Sheet>, what: u32) -> u32 {
+    let sum: u64 = 0
+    for s in sheets { sum += if what == 0 { s.points.len() } else if what == 1 { s.holes.len() } else { s.triangles.len() / 3 } }
+    sum.to_u32()
+}
+
+@export("network_paint")
+pub fn network_paint(view: u64, mut out: [u8]) {
+    let n = std.hot.box_take<Network>(view)
+    n.picture.clear()
+    let cells = 1.0 / n.picture.cell.to_f32()
+    for s in n.sheets {
+        for i in 0..s.triangles.len() / 3 {
+            let a = s.points[s.triangles[i * 3].to_u64()].scale(cells)
+            let b = s.points[s.triangles[i * 3 + 1].to_u64()].scale(cells)
+            let c = s.points[s.triangles[i * 3 + 2].to_u64()].scale(cells)
+            n.picture.cover(a, b, c) { x, y => (1.0f32, n.tissue.light_at(x / cells, y / cells)) }
+        }
+    }
+    n.picture.develop(mut out)
+    draw_cuts(n, mut out)
+    std.hot.box_put<Network>(view, move n)
+}
+
+// Every pulse shows the cuts as it goes by, and so does the pointer.
+priv fn draw_cuts(n: Network, mut out: [u8]) {
+    for s in n.sheets {
+        for i in 0..s.triangles.len() {
+            let from = s.triangles[i]
+            let to = s.triangles[i / 3 * 3 + (i + 1) % 3]
+            // Two triangles share each side, except along the walls.
+            if from > to { continue }
+            let a = s.points[from.to_u64()]
+            let b = s.points[to.to_u64()]
+            let middle = a.lerp(b, 0.5)
+            let shown = beat(n.tissue.near[n.tissue.nearest(middle.x, middle.y) * MEET].along, n.time) * 0.85
+            if n.touch is .Some(at) { shown = shown.max(1.0 - smooth((middle.distance(at) - 70.0) / 90.0)) }
+            if shown > 0.06 { n.picture.stroke(mut out, a, b, shown * 0.8, 1) }
+        }
+    }
+}
+
+// How long the pieces between forks are, in pixels.
+priv const PIECE: f32 = 54.0
+priv const FAR: f32 = 1.0e9
+
+// Grows a network over the picture. Its forks are the corners of a honeycomb, pushed around a little.
+// The blood takes the shortest way from the trunk to every fork, and an artery's width follows from
+// how many forks it feeds.
+priv fn grow(width: f32, height: f32, words: math.Vec4) -> Vec<Vessel> {
+    let columns = (width / (PIECE * 0.866)).to_u64() + 6
+    let rows = (height / (PIECE * 1.5)).to_u64() + 5
+    let forks: Vec<math.Vec2> = []
+    let open: Vec<bool> = []
+    for row in 0..rows {
+        for column in 0..columns {
+            let i = row * columns + column
+            let lean: f32 = if (row + column) % 2 == 0 { 0.25 } else { -0.25 }
+            let p = math.Vec2.new(
+                ((column.to_f32() - 2.5) * 0.866 + (random(i * 2 + 1) - 0.5) * 0.62) * PIECE,
+                ((row.to_f32() - 1.5) * 1.5 + lean + (random(i * 2 + 2) - 0.5) * 0.62) * PIECE,
+            )
+            forks.push(p)
+            open.push(!(p.x > words.x - 26.0 && p.x < words.z + 26.0 && p.y > words.y - 26.0 && p.y < words.w + 26.0))
+        }
+    }
+    // The trunk comes in at the bottom right.
+    let trunk: u64 = 0
+    let best = FAR
+    for i in 0..forks.len() {
+        let gap = forks[i].distance(math.Vec2.new(width * 0.86, height + PIECE * 1.2))
+        if open[i] && gap < best {
+            best = gap
+            trunk = i
+        }
+    }
+    let far = [FAR for _ in 0..forks.len()]
+    let came_from = [NONE for _ in 0..forks.len()]
+    let done = [false for _ in 0..forks.len()]
+    let order: Vec<u64> = []
+    far[trunk] = 0.0
+    loop () {
+        let at = forks.len()
+        for i in 0..forks.len() { if !done[i] && far[i] < FAR && (at == forks.len() || far[i] < far[at]) { at = i } }
+        if at == forks.len() { break }
+        done[at] = true
+        order.push(at)
+        for other in beside(at, columns, rows) {
+            if !open[other] || done[other] { continue }
+            let way = far[at] + forks[at].distance(forks[other]) * (0.55 + 0.9 * random(at + other * 7 + 99))
+            if way < far[other] {
+                far[other] = way
+                came_from[other] = at.to_u32()
+            }
+        }
+        continue()
+    }
+    // From the tips back to the trunk, count what each fork feeds.
+    let feeds = [1.0f32 for _ in 0..forks.len()]
+    for i in 0..order.len() {
+        let at = order[order.len() - 1 - i]
+        if came_from[at] != NONE { feeds[came_from[at].to_u64()] += feeds[at] }
+    }
+    let out: Vec<Vessel> = []
+    let id: u32 = 0
+    for at in order {
+        for other in beside(at, columns, rows) {
+            if !open[other] || far[other] >= FAR { continue }
+            let is_fed = came_from[other] == at.to_u32()
+            // The rest are small, and join arteries that don't feed each other. Some are missing.
+            if !is_fed && (at > other || came_from[at] == other.to_u32() || random(at * 13 + other) > 0.62) { continue }
+            let wide = if is_fed { width_for(feeds[other]) } else { 2.6 }
+            let start = if is_fed { width_for(feeds[at]).min(wide * 1.5) } else { 2.6 }
+            bend(mut out, id, forks[at], forks[other], start, wide, far[at], far[other])
+            id += 1
+        }
+    }
+    out
+}
+
+priv fn width_for(feeds: f32) -> f32 { (2.6 * std.f32.exp(std.f32.ln(feeds) * 0.45)).min(46.0) }
+
+// A curve of a few straight pieces from one fork to another.
+priv fn bend(mut out: Vec<Vessel>, id: u32, a: math.Vec2, b: math.Vec2, ra: f32, rb: f32, from: f32, to: f32) {
+    let way = b.sub(a)
+    let aside = math.Vec2.new(0.0 - way.y, way.x).scale((random(id.to_u64() + 5) - 0.5) * 0.5)
+    for i in 0..4 {
+        let (s, t) = (i.to_f32() / 4.0, (i + 1).to_f32() / 4.0)
+        out.push(Vessel {
+            id
+            a: a.add(way.scale(s)).add(aside.scale(4.0 * s * (1.0 - s)))
+            b: a.add(way.scale(t)).add(aside.scale(4.0 * t * (1.0 - t)))
+            ra: mix(ra, rb, s)
+            rb: mix(ra, rb, t)
+            from: mix(from, to, s)
+            to: mix(from, to, t)
+        })
+    }
+}
+
+// The forks next to one, on the honeycomb.
+priv fn beside(at: u64, columns: u64, rows: u64) -> Vec<u64> {
+    let (row, column) = (at / columns, at % columns)
+    let out: Vec<u64> = []
+    if column > 0 { out.push(at - 1) }
+    if column + 1 < columns { out.push(at + 1) }
+    if (row + column) % 2 == 0 {
+        if row + 1 < rows { out.push(at + columns) }
+    } else if row > 0 { out.push(at - columns) }
+    out
+}
+
+test "the network is one shape with many holes, stays off the words, and cuts cleanly" {
+    let words = math.Vec4.new(120.0, 60.0, 600.0, 200.0)
+    let t = Tissue.new(1200, 800, 4.0, 16.0, grow(1200.0, 800.0, words))
+    for frame in 0..3 {
+        t.pulse(frame.to_f32() * 0.4, 0.34, .None)
+        let sheets = t.trace()
+        assert count_in(sheets, 1) > 40
+        for s in sheets {
+            for p in s.points { assert !(p.x > words.x && p.x < words.z && p.y > words.y && p.y < words.w) }
+            let cutter = bleeding_earcut.Cutter.new()
+            let _ = cutter.triangulate(s.points, s.holes)?
+            assert cutter.deviation() < 0.0001
+        }
+    }
+}

@@ -18,18 +18,17 @@ priv fn bars(results: str, what: str) -> str fails { Problem } {
         if ms == 0.0 { fail Problem { what: "bench/results.jsonl is missing a library for $what" } }
         slowest = slowest.max(ms)
     }
-    let out = "<div class=\"bars\">"
-    for i in 0..names.len() {
-        let part = (times[i] / slowest * 1000.0).round().to_u64()
-        out.push("<span>${names[i]}</span><span class=\"bar\"><i style=\"--part:${part.to_f64() / 1000.0}\"></i></span><span>${times[i].round().to_u64()} ms</span>")
-    }
-    out.push("</div>")
     let work = match what {
         "lakes" => "An island with 889 lakes"
-        "refine" => "That map, without thin triangles"
-        "standing" => "That map, standing up"
+        "refine" => "The map, with no thin triangles"
+        "standing" => "The map, standing up in 3D"
         _ => "A map of 119,680 polygons"
     }
-    out.push("<p class=\"faster\">$work.</p>")
+    let out = "<div class=\"bars\"><h3>$work</h3>"
+    for i in 0..names.len() {
+        let part = (times[i] / slowest * 1000.0).round().to_u64()
+        out.push("<span>${names[i]}</span><span class=\"bar${if i == 0 { " is-ours" } else { "" }}\"><i style=\"--part:${part.to_f64() / 1000.0}\"></i></span><span class=\"ms\">${times[i].round().to_u64()} ms</span>")
+    }
+    out.push("</div>")
     out
 }

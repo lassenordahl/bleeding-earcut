@@ -38,3 +38,12 @@ jobs:
     steps:
       - id: pages
         uses: actions/deploy-pages@v5
+      - name: Tell Bing and other search engines
+        continue-on-error: true
+        run: |
+          site=https://lassenordahl.github.io/bleeding-earcut
+          key=5b0c7f1e94d24a6c8e3f7a92d1b6480c
+          curl -fsS https://api.indexnow.org/indexnow -H 'Content-Type: application/json' -d "{
+            \"host\": \"lassenordahl.github.io\", \"key\": \"$key\", \"keyLocation\": \"$site/$key.txt\",
+            \"urlList\": [\"$site/\", \"$site/docs/\", \"$site/docs/index.md\", \"$site/llms.txt\"]
+          }"

@@ -1,4 +1,5 @@
-/// Cuts polygons into triangles: flat or in 3D, with holes.
+/// Cuts polygons into triangles: polygon triangulation by ear clipping, a port of Mapbox's earcut. Flat
+/// or in 3D, with holes. For maps, GeoJSON, tessellation, meshes, fonts, walls and extruded solids.
 Package {
     name: "bleeding_earcut"
     version: "0.1.0"

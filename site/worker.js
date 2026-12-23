@@ -1,4 +1,5 @@
-// Runs site/viewer, which is written in Blood, and copies its pictures onto the canvases.
+// Runs site/viewer, which is written in Blood, and copies its pictures onto the canvases. A scene's
+// functions in there start with its kind: `city_paint` paints the city.
 const FRAME = 1000 / 30;
 const loading = fetch(new URL("viewer.wasm", import.meta.url))
   .then((source) => source.arrayBuffer())
@@ -9,64 +10,96 @@ const scenes = [];
 onmessage = async ({ data }) => {
   const blood = await loading;
   if (data.start) {
-    const { canvas, what, show, still } = data.start;
-    const view = blood.view_new(what);
-    blood.view_show(view, show);
-    scenes[data.id] = { canvas, view, still, pen: canvas.getContext("2d"), visible: false, stale: true, fresh: true };
+    scenes[data.id] = { id: data.id, ...data.start, pen: data.start.canvas.getContext("2d"), stale: true, fresh: true };
     return;
   }
   const scene = scenes[data.id];
   scene.stale = true;
-  if (data.size) resize(blood, scene, ...data.size);
-  if (data.orbit) blood.view_orbit(scene.view, ...data.orbit);
-  if ("from" in data) blood.view_from(scene.view, data.from, scene.still ? 1 : 0);
-  if (data.point) blood.view_point(scene.view, ...data.point);
-  if ("show" in data) {
-    blood.view_show(scene.view, data.show);
-    scene.fresh = true;
-  }
-  if ("hold" in data) blood.view_hold(scene.view, data.hold);
-  if ("paused" in data) scene.paused = data.paused;
-  // The front page's slider follows along.
-  if (data.follow) scene.follow = true;
-  if ("visible" in data) scene.visible = data.visible;
+  if (data.words) scene.words = data.words;
+  if (data.size) scene.box = data.size;
   if ("still" in data) scene.still = data.still;
+  if ("visible" in data) scene.visible = data.visible;
+  // Nothing is made, or downloaded, before it's on screen.
+  if (scene.visible && !scene.starting) scene.starting = start(blood, scene);
+  if (!scene.view) return;
+  if (data.size) resize(blood, scene);
+  if (data.drag) call(blood, scene, "drag", ...data.drag.map((far) => far / scene.zoom));
+  for (const name of ["orbit", "point"]) if (data[name]) call(blood, scene, name, ...data[name]);
+  if ("from" in data) {
+    call(blood, scene, "from", data.from, scene.still ? 1 : 0);
+    if (scene.kind === "world") cut(blood, scene);
+  }
 };
 
-function resize(blood, scene, width, height) {
-  if (!width || !height) return;
+const call = (blood, scene, name, ...rest) => blood[`${scene.kind}_${name}`]?.(scene.view, ...rest);
+
+async function start(blood, scene) {
+  const make = blood[`${scene.kind}_new`];
+  if (scene.file) {
+    const file = new Uint8Array(await (await fetch(new URL(scene.file, import.meta.url))).arrayBuffer());
+    const at = blood.blood_alloc(file.length, 16) >>> 0;
+    new Uint8Array(blood.memory.buffer).set(file, at);
+    scene.view = make(at, file.length);
+    blood.blood_free(at, file.length);
+    cut(blood, scene);
+    call(blood, scene, "settle");
+  } else scene.view = make(scene.what);
+  call(blood, scene, "show", scene.show);
+  resize(blood, scene);
+}
+
+function resize(blood, scene) {
+  if (!scene.box?.[0] || !scene.box[1]) return;
+  // A bigger window gets bigger dots, and not more of them: 3 pixels wide instead of 2, then 4.
+  scene.zoom = Math.max(1, Math.ceil(2 * Math.sqrt((scene.box[0] * scene.box[1]) / 1.35e6)) / 2);
+  const [width, height] = scene.box.map((side) => Math.ceil(side / scene.zoom));
   Object.assign(scene.canvas, { width, height });
   if (scene.pixels) blood.blood_free(scene.pixels, scene.size);
   scene.size = width * height * 4;
   scene.pixels = blood.blood_alloc(scene.size, 16) >>> 0;
   scene.picture = scene.pen.createImageData(width, height);
   scene.cell ??= 2;
-  blood.view_resize(scene.view, width, height, scene.cell);
+  if (scene.words) call(blood, scene, "words", ...scene.words.map((side) => side / scene.zoom));
+  call(blood, scene, "resize", width, height, scene.cell);
+  scene.stale = true;
 }
 
-// A still picture shows a step when it's nearly done, unless the slider holds it somewhere.
-function settle(blood, scene) {
-  scene.at ??= 0;
-  if (scene.fresh) for (let i = 0; i < 150; i++) blood.view_move(scene.view, (scene.at += 1 / 30), 0);
-  else blood.view_move(scene.view, scene.at, 1);
-  scene.fresh = false;
+function cut(blood, scene) {
+  const started = performance.now();
+  call(blood, scene, "cut");
+  const ms = performance.now() - started;
+  // What's cut for every frame shows its usual time, and not each one's.
+  scene.ms = scene.file || !scene.ms ? ms : scene.ms + (ms - scene.ms) * 0.05;
+}
+
+// Three times a second is as often as anyone can read them.
+function tell(blood, scene, now) {
+  if (!blood[`${scene.kind}_count`] || now - scene.told < 330) return;
+  scene.told = now;
+  const [points, parts, triangles] = [0, 1, 2].map((what) => call(blood, scene, "count", what));
+  const picked = scene.kind === "city" ? call(blood, scene, "count", 3) : 0;
+  postMessage({ id: scene.id, points, parts, triangles, picked, ms: scene.ms.toFixed(1) });
 }
 
 function draw(blood, scene, now) {
   if (!scene.pixels || !scene.visible || (scene.still && !scene.stale)) return;
   const started = performance.now();
-  if (scene.still) settle(blood, scene);
-  else blood.view_move(scene.view, now / 1000, scene.paused ? 1 : 0);
-  if (scene.follow) postMessage({ id: scenes.indexOf(scene), count: blood.view_count(scene.view), total: blood.view_total(scene.view) });
-  blood.view_paint(scene.view, scene.pixels, scene.size);
+  // A still picture of a step shows it when it's nearly done.
+  if (scene.still) for (let i = scene.fresh ? 0 : 149; i < 150; i++) call(blood, scene, "move", 1 + i / 30, scene.fresh ? 0 : 1);
+  else call(blood, scene, "move", now / 1000, 0);
+  scene.fresh = false;
+  if (!scene.file) cut(blood, scene);
+  call(blood, scene, "paint", scene.pixels, scene.size);
   scene.picture.data.set(new Uint8Array(blood.memory.buffer, scene.pixels, scene.size));
   scene.pen.putImageData(scene.picture, 0, 0);
   scene.stale = false;
+  tell(blood, scene, now);
   // Slow machines get bigger dots.
   scene.slow = performance.now() - started > 60 ? (scene.slow ?? 0) + 1 : 0;
   if (scene.slow > 5 && scene.cell < 5) {
-    blood.view_resize(scene.view, scene.canvas.width, scene.canvas.height, ++scene.cell);
+    scene.cell++;
     scene.slow = 0;
+    resize(blood, scene);
   }
 }
 
