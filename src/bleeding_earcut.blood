@@ -1,12 +1,12 @@
 /// Cuts polygons into triangles: flat ones, ones with holes, and ones standing up in 3D.
-namespace bloodcut
+namespace bleeding_earcut
 
 priv const NO_HOLES: [u32; 0] = []
 
 /// How to cut. Leave it out for the fastest cut with the fewest triangles.
 ///
 /// ```blood
-/// let triangles = bloodcut.triangulate(points, holes, bloodcut.Options { refine: true })?
+/// let triangles = bleeding_earcut.triangulate(points, holes, bleeding_earcut.Options { refine: true })?
 /// ```
 @derive(Copy)
 pub struct Options {
@@ -33,7 +33,7 @@ pub enum Error {
 /// Cuts polygons without asking for new memory each time. Use one of these for many polygons.
 ///
 /// ```blood
-/// let cutter = bloodcut.Cutter.new()
+/// let cutter = bleeding_earcut.Cutter.new()
 /// for shape in shapes {
 ///     let triangles = cutter.triangulate(shape.points, shape.holes)?
 ///     draw(shape.points, triangles)
@@ -63,7 +63,7 @@ pub struct Cutter {
 
 pub fn Cutter.new() -> Cutter { Cutter {} }
 
-/// `bloodcut.triangulate`, reusing this cutter's memory. The triangles are only good until its next
+/// `bleeding_earcut.triangulate`, reusing this cutter's memory. The triangles are only good until its next
 /// cut.
 pub fn Cutter.triangulate(mut c: Cutter, points: [math.Vec2], holes: [u32] = NO_HOLES, options: Options = Options {}) -> [u32] fails { Error } {
     begin(mut c, points.len())?
@@ -77,7 +77,7 @@ pub fn Cutter.triangulate(mut c: Cutter, points: [math.Vec2], holes: [u32] = NO_
     c.out
 }
 
-/// `bloodcut.triangulate_with`, reusing this cutter's memory.
+/// `bleeding_earcut.triangulate_with`, reusing this cutter's memory.
 pub fn Cutter.triangulate_with(mut c: Cutter, count: u64, holes: [u32], options: Options, point: (u64) -> (f64, f64)) -> [u32] fails { Error } {
     begin(mut c, count)?
     for i in 0..count {
@@ -106,7 +106,7 @@ priv fn off_by(want: f64, got: f64) -> f64 {
 ///
 /// ```blood
 /// // A square with a square hole: points 0 to 3, then 4 to 7.
-/// let triangles = bloodcut.triangulate(points, [4])?
+/// let triangles = bleeding_earcut.triangulate(points, [4])?
 /// ```
 pub fn triangulate(points: [math.Vec2], holes: [u32] = NO_HOLES, options: Options = Options {}) -> Vec<u32> fails { Error } {
     let c = Cutter {}
@@ -118,7 +118,7 @@ pub fn triangulate(points: [math.Vec2], holes: [u32] = NO_HOLES, options: Option
 /// longitudes and latitudes.
 ///
 /// ```blood
-/// let triangles = bloodcut.triangulate_with(cities.len(), [], bloodcut.Options {}) { i =>
+/// let triangles = bleeding_earcut.triangulate_with(cities.len(), [], bleeding_earcut.Options {}) { i =>
 ///     (cities[i].longitude, cities[i].latitude)
 /// }?
 /// ```
@@ -138,8 +138,8 @@ pub struct Polygon<T> {
 /// outline and the rest are holes, like in GeoJSON.
 ///
 /// ```blood
-/// let lake = bloodcut.flatten([shore, island])
-/// let triangles = bloodcut.triangulate(lake.points, lake.holes)?
+/// let lake = bleeding_earcut.flatten([shore, island])
+/// let triangles = bleeding_earcut.triangulate(lake.points, lake.holes)?
 /// ```
 pub fn flatten<T: std.Copy>(rings: [Vec<T>]) -> Polygon<T> {
     let points: Vec<T> = []

@@ -1,4 +1,4 @@
-// Compares what bloodcut wrote with earcut's triangles, number for number. Messy shapes overlap
+// Compares what bleeding-earcut wrote with earcut's triangles, number for number. Messy shapes overlap
 // themselves, so there's no right answer and a few ties may go the other way.
 import earcut, { deviation } from "earcut";
 import { read, shapes } from "./shapes.mjs";

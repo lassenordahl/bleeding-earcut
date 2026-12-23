@@ -1,5 +1,5 @@
 /// Outlines as circular linked lists, and the plain geometry that everything else asks about them.
-namespace bloodcut
+namespace bleeding_earcut
 
 // One corner. The first ones are the caller's points, in order. Cutting a ring in two, or joining a
 // hole to it, needs a second copy of both ends, and those go after them.

@@ -1,5 +1,5 @@
 /// Joins holes to the outline around them, which leaves one ring to cut.
-namespace bloodcut
+namespace bleeding_earcut
 
 // How many sides share a box.
 priv const BLOCK: u64 = 16

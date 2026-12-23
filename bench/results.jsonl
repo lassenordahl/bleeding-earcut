@@ -1,0 +1,12 @@
+{"library":"bleeding-earcut","what":"map","ms":193.25,"triangles":1747435,"checksum":1103942543}
+{"library":"bleeding-earcut","what":"lakes","ms":14.55,"triangles":77333,"checksum":1305879471}
+{"library":"bleeding-earcut","what":"refine","ms":292.47,"triangles":1747435,"checksum":1624389593}
+{"library":"bleeding-earcut","what":"standing","ms":197.38,"triangles":1747435,"checksum":1103942543}
+{"library":"earcut (Rust)","what":"map","ms":237.21,"triangles":1747435,"checksum":1949789315}
+{"library":"earcut (Rust)","what":"lakes","ms":127.53,"triangles":77333,"checksum":1305879471}
+{"library":"earcut (Rust)","what":"refine","ms":341.53,"triangles":1747435,"checksum":3091368509}
+{"library":"earcut (Rust)","what":"standing","ms":243.42,"triangles":1747435,"checksum":1949789315}
+{"library":"earcut","what":"map","ms":511.25,"triangles":1747435,"checksum":1103942543}
+{"library":"earcut","what":"lakes","ms":275.79,"triangles":77333,"checksum":1305879471}
+{"library":"earcut","what":"refine","ms":667.43,"triangles":1747435,"checksum":2828670084}
+{"library":"earcut","what":"standing","ms":533.05,"triangles":1747435,"checksum":1103942543}

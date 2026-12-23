@@ -1,6 +1,15 @@
 Lock {
   deps: [
     LockedDep {
+      name: "bloodvh"
+      url: "https://github.com/lassenordahl/bloodvh.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.1.0"
+      commit: "dfd85c61d4c524460da4dab58d352c7a02d419ec"
+      hash: "blake3:b06281c475c56e5a078ca67dca4facbb04d68e4798452553db430598cc310e40"
+      deps: ["math"]
+    }
+    LockedDep {
       name: "math"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"

@@ -3,7 +3,7 @@
 /// The main check cancels out edges. Two triangles that share an edge run along it in opposite
 /// ways, so what's left once those cancel must be the polygon's own outline: no gaps, no overlaps
 /// and nothing outside.
-namespace bloodcut.tests
+namespace bleeding_earcut.tests
 
 @derive(Copy, Eq, Hash)
 priv struct Spot { x: i64, y: i64, z: i64 }
@@ -194,13 +194,13 @@ priv fn check_cut(shape: Shape, triangles: [u32], conforming: bool) needs { std.
 priv fn flat(s: Spot) -> math.Vec2 { math.Vec2.new(s.x.to_f32(), s.y.to_f32()) }
 
 test "triangles cover patches of squares exactly" (seed: u64, mut t: std.Tape) {
-    let cutter = bloodcut.Cutter.new()
+    let cutter = bleeding_earcut.Cutter.new()
     for _ in 0..3 {
         let shape = patch(mut t)
         let points = [flat(s) for s in shape.spots]
         for refine in [false, true] {
             for conforming in [false, true] {
-                let options = bloodcut.Options { refine, conforming }
+                let options = bleeding_earcut.Options { refine, conforming }
                 let triangles = cutter.triangulate(points, shape.holes, options)?
                 check_cut(shape, triangles, conforming)
                 if refine { assert is_delaunay(shape.spots, triangles) }
@@ -208,9 +208,9 @@ test "triangles cover patches of squares exactly" (seed: u64, mut t: std.Tape) {
             }
         }
         // The same cut from every way in.
-        let once = bloodcut.triangulate(points, shape.holes)?
+        let once = bleeding_earcut.triangulate(points, shape.holes)?
         assert cutter.triangulate(points, shape.holes)? == once
-        assert bloodcut.triangulate_with(points.len(), shape.holes, bloodcut.Options {}) { i => (points[i].x.to_f64(), points[i].y.to_f64()) }? == once
+        assert bleeding_earcut.triangulate_with(points.len(), shape.holes, bleeding_earcut.Options {}) { i => (points[i].x.to_f64(), points[i].y.to_f64()) }? == once
     }
 }
 
@@ -240,17 +240,17 @@ priv fn Tilt.place(t: Tilt, s: Spot) -> Spot {
 priv fn solid(s: Spot) -> math.Vec3 { math.Vec3.new(s.x.to_f32(), s.y.to_f32(), s.z.to_f32()) }
 
 test "a tilted polygon is covered just as exactly, and faces the way its outline runs" (seed: u64, mut t: std.Tape) {
-    let cutter = bloodcut.Cutter.new()
+    let cutter = bleeding_earcut.Cutter.new()
     for _ in 0..3 {
         let shape = patch(mut t)
         let place = tilt(mut t)
         let points = [solid(place.place(s)) for s in shape.spots]
         let end = if shape.holes.is_empty() { points.len() } else { shape.holes[0].to_u64() }
         let backwards = twice_area(shape.spots[0..end]) < 0
-        let facing = bloodcut.facing(points[0..end])
+        let facing = bleeding_earcut.facing(points[0..end])
         for refine in [false, true] {
             for conforming in [false, true] {
-                let triangles = cutter.triangulate_3d(points, shape.holes, bloodcut.Options { refine, conforming })?
+                let triangles = cutter.triangulate_3d(points, shape.holes, bleeding_earcut.Options { refine, conforming })?
                 let upright: Vec<u32> = []
                 for i in 0..triangles.len() / 3 {
                     let (a, b, c) = (triangles[i * 3], triangles[i * 3 + 1], triangles[i * 3 + 2])
@@ -274,7 +274,7 @@ test "extruded shapes are closed and hold the right volume" (seed: u64, mut t: s
         let place = tilt(mut t)
         let points = [solid(place.place(s)) for s in shape.spots]
         let by = Spot { x: t.pick(19).to_i64() - 9, y: t.pick(19).to_i64() - 9, z: t.pick(19).to_i64() - 9 }
-        let mesh = bloodcut.extrude(points, shape.holes, solid(by))?
+        let mesh = bleeding_earcut.extrude(points, shape.holes, solid(by))?
         // The area and direction of the shape, dotted with how far it moved.
         let across = Spot { x: place.x.y * place.y.z - place.x.z * place.y.y, y: place.x.z * place.y.x - place.x.x * place.y.z, z: place.x.x * place.y.y - place.x.y * place.y.x }
         let six_volumes = 3 * shape.twice * (across.x * by.x + across.y * by.y + across.z * by.z).abs()
@@ -316,8 +316,8 @@ test "wobbly shapes with holes get exactly as many triangles as they should" (se
             wobbly(mut t, mut points, x + (i % 3).to_f64() * 3.0 - 3.0, (i / 3).to_f64() * 3.0 - 3.0, 0.4, 1.4, 5 + t.pick(30))
         }
         for refine in [false, true] {
-            let cutter = bloodcut.Cutter.new()
-            let triangles = cutter.triangulate(points, holes, bloodcut.Options { refine })?.to_vec()
+            let cutter = bleeding_earcut.Cutter.new()
+            let triangles = cutter.triangulate(points, holes, bleeding_earcut.Options { refine })?.to_vec()
             assert triangles.len() / 3 == points.len() + 2 * holes.len() - 2
             assert cutter.deviation() < 0.000000001
             for i in 0..triangles.len() / 3 {
@@ -350,7 +350,7 @@ priv fn in_circle(a: Spot, b: Spot, c: Spot, d: Spot) -> i64 {
 }
 
 test "shapes that cross themselves still end, with numbers that exist" (seed: u64, mut t: std.Tape) {
-    let cutter = bloodcut.Cutter.new()
+    let cutter = bleeding_earcut.Cutter.new()
     for _ in 0..6 {
         let range = [3u64, 6, 40, 100000][t.pick(4)]
         let count = t.pick([4u64, 12, 90][t.pick(3)]) + 1
@@ -359,13 +359,13 @@ test "shapes that cross themselves still end, with numbers that exist" (seed: u6
         holes.sort()
         for refine in [false, true] {
             for conforming in [false, true] {
-                let triangles = cutter.triangulate(points, holes, bloodcut.Options { refine, conforming })?
+                let triangles = cutter.triangulate(points, holes, bleeding_earcut.Options { refine, conforming })?
                 assert triangles.len() % 3 == 0
                 for p in triangles { assert p.to_u64() < count }
             }
         }
         let standing = [math.Vec3.new(p.x, p.y, t.pick(range).to_f32()) for p in points]
-        for p in cutter.triangulate_3d(standing, holes, bloodcut.Options { refine: true, conforming: true })? { assert p.to_u64() < count }
-        let _ = bloodcut.extrude(standing, holes, math.Vec3.new(1.0, 2.0, 3.0))?
+        for p in cutter.triangulate_3d(standing, holes, bleeding_earcut.Options { refine: true, conforming: true })? { assert p.to_u64() < count }
+        let _ = bleeding_earcut.extrude(standing, holes, math.Vec3.new(1.0, 2.0, 3.0))?
     }
 }

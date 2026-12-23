@@ -1,6 +1,6 @@
 /// The fast ways to look things up must agree with looking at everything, on shapes big enough to
 /// need them.
-namespace bloodcut
+namespace bleeding_earcut
 
 priv fn corner(x: u64, y: u64) -> Node { Node { x: x.to_f64(), y: y.to_f64(), i: 0, prev: 0, next: 0, slot: NONE } }
 

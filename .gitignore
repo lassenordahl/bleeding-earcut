@@ -4,3 +4,4 @@ target/
 bench/data/
 bench/bin/
 site/dist/
+*.stl
