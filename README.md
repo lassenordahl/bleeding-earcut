@@ -53,13 +53,13 @@ pub fn main() needs { std.sys.Host } fails { std.sys.IoError, bleeding_earcut.Er
 |---|---|
 | Cut a flat polygon | `triangulate(points, holes)?` |
 | Cut one in 3D, such as a wall or a roof | `triangulate_3d(points, holes)?` |
-| Pull one into a closed solid | `extrude(points, holes, by)?` |
+| Pull one into a solid | `extrude(points, holes, by)?` |
 | Cut points stored any other way, or in `f64` | `triangulate_with(count, holes, options) { i => (x, y) }?` |
 | Turn a list of rings into points and holes | `flatten(rings)` |
 | Find which way a flat outline faces | `facing(outline)` |
 | Avoid thin triangles | `triangulate(points, holes, Options { refine: true })?` |
 | Avoid cracks between neighbors | `triangulate(points, holes, Options { conforming: true })?` |
-| Cut many polygons without new memory | `Cutter.new()`, then `cutter.triangulate(points, holes)?` |
+| Cut many polygons, reusing memory | `Cutter.new()`, then `cutter.triangulate(points, holes)?` |
 | Ask how well the last cut went | `cutter.deviation()` |
 
 [`examples/print`](https://github.com/lassenordahl/bleeding-earcut/blob/main/examples/print/main.blood)
@@ -69,15 +69,18 @@ turns outlines into a part for a 3D printer. The triangles also go straight into
 ## Good to know
 
 - `points` has the outline first and then each hole. `holes` has the number of each hole's first
-  point. `flatten` makes both.
+  point, so it never starts with 0. `flatten` makes both.
 - Every three numbers in the answer are a triangle, and each is the number of a point.
 - Outlines and holes can run either way. Flat triangles always run counterclockwise with y up, and
   3D ones face the side from which the outline runs counterclockwise.
-- Don't repeat the first point at the end. It's harmless, but it's one point more.
+- Don't repeat the first point at the end. It still cuts fine, but it's one point more, and
+  `extrude` keeps both.
 - There's one outline per call. For several, call it once for each.
-- A shape that crosses itself still gets cut, as well as it can be. `deviation` is 0 when the
-  triangles cover exactly the polygon's area.
-- Points in the middle of a straight side may be left out, unless you ask for `conforming`.
+- A shape that crosses itself still gets cut, as well as it can be, but `extrude` can't close it.
+  `deviation` says how far off the area is: a sound polygon stays under 0.000001, and so do a few
+  broken ones.
+- Points in the middle of a straight side may be left out, unless you ask for `conforming`. Neighbors
+  fit without cracks when both have the same points along the side they share.
 - 3D points can be a little off their plane. An outline with no area gives no triangles.
 - What a `Cutter` returns is only good until its next cut. The plain functions return a `Vec` that's
   yours.
@@ -92,11 +95,11 @@ nine runs on one thread of an Intel i9-11900K under Linux.
 
 | Job | bleeding-earcut | [earcut](https://crates.io/crates/earcut) 0.4.12, Rust | [earcut](https://github.com/mapbox/earcut) 3.3.0, JS |
 |---|---:|---:|---:|
-| Cut 119,680 map polygons | **193 ms** | 236 ms | 509 ms |
+| Cut 119,680 map polygons | **191 ms** | 230 ms | 510 ms |
 | Only the 89,187 with 12 points or fewer | 13 ms | **9 ms** | 27 ms |
-| Cut one island with 889 lakes | **15 ms** | 124 ms | 287 ms |
-| Cut the map without thin triangles | **293 ms** | 344 ms | 669 ms |
-| Cut the map standing up in 3D | **196 ms** | 242 ms | 528 ms |
+| Cut one island with 889 lakes | **14 ms** | 125 ms | 262 ms |
+| Cut the map without thin triangles | **293 ms** | 341 ms | 659 ms |
+| Cut the map standing up in 3D | **194 ms** | 244 ms | 525 ms |
 
 The map is [the one Mapbox tests earcut with](https://github.com/mapbox/earcut/tree/main/bench). All
 three get the same number of triangles. earcut in JS has no 3D, so its last row includes a few lines
@@ -104,8 +107,8 @@ that pick two of the three coordinates. Run `bench/run.sh` to time it on your ma
 
 ### The same cuts
 
-bleeding-earcut returns the same triangles as earcut 3.3.0, in the same order. `bench/same.sh`
-compares every number:
+Without `refine`, bleeding-earcut returns the same triangles as earcut 3.3.0, in the same order.
+`bench/same.sh` compares every number:
 
 | Polygons | Different |
 |---|---:|
@@ -114,7 +117,8 @@ compares every number:
 | 200,000 made-up ones with holes that touch | 0 |
 | 200,000 made-up ones that mostly cross themselves | 36 |
 
-The last kind has no right answer. Those 36 have ties that the two break differently.
+The last kind has no right answer. Those 36 have ties that the two break differently. With `refine`,
+the count is the same, but the two can pick different triangles.
 
 ### Size
 

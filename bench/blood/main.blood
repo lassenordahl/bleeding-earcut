@@ -69,13 +69,14 @@ priv fn save(what: str, set: Shapes) needs { std.sys.Host } fails { std.sys.IoEr
     let cutter = bleeding_earcut.Cutter.new()
     let out = std.bytes.Bytes.new()
     for shape in set.shapes {
-        let triangles = if set.precise.is_empty() {
-            cutter.triangulate(set.points[shape.from..shape.to], shape.holes)?
+        if set.precise.is_empty() {
+            let _ = cutter.triangulate(set.points[shape.from..shape.to], shape.holes)?
         } else {
             cutter.triangulate_with(shape.to - shape.from, shape.holes, bleeding_earcut.Options {}) { i =>
                 (set.precise[(shape.from + i) * 2], set.precise[(shape.from + i) * 2 + 1])
             }?
         }
+        let triangles = cutter.triangles()
         out.push_u32_le(triangles.len().to_u32())
         for i in triangles { out.push_u32_le(i) }
     }

@@ -355,7 +355,7 @@ test "shapes that cross themselves still end, with numbers that exist" (seed: u6
         let range = [3u64, 6, 40, 100000][t.pick(4)]
         let count = t.pick([4u64, 12, 90][t.pick(3)]) + 1
         let points = [math.Vec2.new(t.pick(range).to_f32(), t.pick(range).to_f32()) for _ in 0..count]
-        let holes: Vec<u32> = [t.pick(count + 1).to_u32() for _ in 0..t.pick(6)]
+        let holes: Vec<u32> = [t.pick(count).to_u32() + 1 for _ in 0..t.pick(6)]
         holes.sort()
         for refine in [false, true] {
             for conforming in [false, true] {

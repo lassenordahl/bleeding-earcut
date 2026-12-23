@@ -23,8 +23,7 @@ pub fn wall(
     for corner in window { points.push(corner) }
 
     // The way it faces is the way to make it thicker.
-    let out = bleeding_earcut.facing(corners)
-    let by = out.normalize_or_zero().scale(thickness)
+    let by = bleeding_earcut.facing(corners).scale(thickness)
     bleeding_earcut.extrude(points, [start], by)?
 }
 

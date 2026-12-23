@@ -114,7 +114,8 @@ priv fn Edges.look_again(mut edges: Edges, e: u32) {
 // Whether p isn't inside the circle through a, b and c.
 //
 // Four points on one circle can go either way, and rounding could make both ways look wrong, which
-// would swap forever. So anything within the worst possible rounding error counts as outside.
+// would swap forever. So anything within the worst possible rounding error counts as outside. So does
+// a NaN, from numbers too big to multiply this often, which is why this asks whether it's inside.
 @inline(always)
 priv fn outside_circle(a: Node, b: Node, c: Node, p: Node) -> bool {
     let dx = a.x - p.x
@@ -127,5 +128,5 @@ priv fn outside_circle(a: Node, b: Node, c: Node, p: Node) -> bool {
     let e = ex * ex + ey * ey
     let f = fx * fx + fy * fy
     let size = d + e + f
-    dx * (ey * f - e * fy) - dy * (ex * f - e * fx) + d * (ex * fy - ey * fx) <= 0.0000000000001 * size * size
+    !(dx * (ey * f - e * fy) - dy * (ex * f - e * fx) + d * (ex * fy - ey * fx) > 0.0000000000001 * size * size)
 }

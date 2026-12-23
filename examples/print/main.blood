@@ -4,7 +4,7 @@ namespace print
 
 pub fn main() -> u8 needs { std.sys.Host } {
     write_plate() catch {
-        bleeding_earcut.Error.BadHole { .. } | bleeding_earcut.Error.NotFinite { .. } | bleeding_earcut.Error.TooManyPoints => {
+        bleeding_earcut.Error.BadHole { .. } | bleeding_earcut.Error.NotFinite { .. } | bleeding_earcut.Error.TooManyPoints | bleeding_earcut.Error.TooFar => {
             std.sys.Stdio.eprintln("the outline is broken")
             return 1
         }
@@ -44,7 +44,7 @@ priv fn stl(mesh: bleeding_earcut.Mesh) -> std.bytes.Bytes {
     out.push_u32_le((mesh.indices.len() / 3).to_u32())
     for i in 0..mesh.indices.len() / 3 {
         let corners = [mesh.positions[mesh.indices[i * 3 + j].to_u64()] for j in 0..3]
-        let normal = bleeding_earcut.facing(corners).normalize_or_zero()
+        let normal = bleeding_earcut.facing(corners)
         for p in [normal, corners[0], corners[1], corners[2]] {
             for number in [p.x, p.y, p.z] { out.push_u32_le(number.to_bits()) }
         }

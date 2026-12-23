@@ -11,10 +11,11 @@ priv const NO_HOLES: [u32; 0] = []
 @derive(Copy)
 pub struct Options {
     /// Swap edges until the triangles are as far from thin slivers as these points allow (a Delaunay
-    /// triangulation). The count stays the same.
+    /// triangulation). The count stays the same. Meant for shapes between 1e-70 and 1e70 across.
     pub refine: bool = false
     /// Use every point, even one in the middle of a straight side. Without this, such a point may be
-    /// left out, and that can show as a crack next to a polygon that does use it.
+    /// left out, and that can show as a crack next to a polygon that does use it. Neighbors only fit
+    /// if both have the same points along the side they share.
     pub conforming: bool = false
 }
 
@@ -22,12 +23,15 @@ pub struct Options {
 /// can, and `deviation` says how close that was.
 @derive(Copy, Eq)
 pub enum Error {
-    /// `holes[at]` is past the last point, or before the hole in front of it.
+    /// `holes[at]` is past the end of the points, or before the hole in front of it. Or it's a first
+    /// hole at 0, which leaves no outline: the outline isn't a hole, so don't list it.
     BadHole { at: u64 }
     /// Point `at` has a coordinate that's NaN, infinite, or too big to multiply (past 1e150).
     NotFinite { at: u64 }
-    /// More than a billion points.
+    /// More than 250 million points.
     TooManyPoints
+    /// `extrude`'s `by` isn't a finite number, or moves a point further than an `f32` can hold.
+    TooFar
 }
 
 /// Cuts polygons without asking for new memory each time. Use one of these for many polygons.
@@ -78,8 +82,15 @@ pub fn Cutter.triangulate(mut c: Cutter, points: [math.Vec2], holes: [u32] = NO_
     c.out
 }
 
-/// `bleeding_earcut.triangulate_with`, reusing this cutter's memory.
-pub fn Cutter.triangulate_with(mut c: Cutter, count: u64, holes: [u32], options: Options, point: (u64) -> (f64, f64)) -> [u32] fails { Error } {
+/// `bleeding_earcut.triangulate_with`, reusing this cutter's memory. Ask for the triangles afterward.
+///
+/// ```blood
+/// cutter.triangulate_with(cities.len(), [], bleeding_earcut.Options {}) { i =>
+///     (cities[i].longitude, cities[i].latitude)
+/// }?
+/// let count = cutter.triangles().len() / 3
+/// ```
+pub fn Cutter.triangulate_with(mut c: Cutter, count: u64, holes: [u32], options: Options, point: (u64) -> (f64, f64)) fails { Error } {
     begin(mut c, count)?
     for i in 0..count {
         let (x, y) = point(i)
@@ -88,12 +99,15 @@ pub fn Cutter.triangulate_with(mut c: Cutter, count: u64, holes: [u32], options:
     }
     cut(mut c, holes, options)?
     if options.refine { refine(mut c) }
-    c.out
 }
 
-/// How far the area of the last cut's triangles is from the area of the polygon: 0 is perfect, 0.01
-/// is 1% off. A sound polygon stays under 0.000001. Above that, it crosses itself, or a hole sticks out
-/// of it or overlaps another.
+/// The triangles of the last cut, until the next one.
+pub fn Cutter.triangles(c: Cutter) -> [u32] { c.out }
+
+/// How far the area of the last cut's triangles is from the area of the polygon: 0.01 is
+/// 1% off. A sound polygon stays under 0.000001, which leaves room for rounding. Above that, it crosses
+/// itself, or a hole sticks out of it or overlaps another. Some broken shapes still have the right area,
+/// so a small number isn't proof.
 pub fn Cutter.deviation(c: Cutter) -> f64 { off_by(c.ring_area, c.cut_area) }
 
 priv fn off_by(want: f64, got: f64) -> f64 {
@@ -128,7 +142,7 @@ pub fn triangulate(points: [math.Vec2], holes: [u32] = NO_HOLES, options: Option
 /// ```
 pub fn triangulate_with(count: u64, holes: [u32], options: Options, point: (u64) -> (f64, f64)) -> Vec<u32> fails { Error } {
     let c = Cutter {}
-    let _ = c.triangulate_with(count, holes, options) { i => point(i) }?
+    c.triangulate_with(count, holes, options) { i => point(i) }?
     std.mem.take(mut c.out)
 }
 
@@ -157,7 +171,7 @@ pub fn flatten<T: std.Copy>(rings: [Vec<T>]) -> Polygon<T> {
 
 // Forgets the last polygon, but not its memory.
 priv fn begin(mut c: Cutter, count: u64) fails { Error } {
-    if count > 1000000000 { fail .TooManyPoints }
+    if count > 250000000 { fail .TooManyPoints }
     c.nodes.clear()
     c.waiting.clear()
     c.holes.clear()
@@ -182,7 +196,7 @@ priv fn cut(mut c: Cutter, holes: [u32], options: Options) fails { Error } {
     let before: u64 = 0
     for i in 0..holes.len() {
         let start = holes[i].to_u64()
-        if start < before || start > count { fail .BadHole { at: i } }
+        if start < before || start > count || (start == 0 && count > 0) { fail .BadHole { at: i } }
         before = start
     }
     c.keep = options.conforming

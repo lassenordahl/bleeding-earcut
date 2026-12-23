@@ -28,8 +28,8 @@
 <dl>
 <div><dt>The same cuts</dt><dd>Every triangle on that map matches Mapbox's earcut, number for number.</dd></div>
 <div><dt>Any direction</dt><dd>Walls and roofs go in as they are. There's nothing to flatten first.</dd></div>
-<div><dt>No cracks</dt><dd>Ask for conforming cuts, and neighbors share every point.</dd></div>
-<div><dt>No new memory</dt><dd>A cutter that has seen a polygon this big never allocates again.</dd></div>
+<div><dt>No cracks</dt><dd>Ask for conforming cuts, and every point on a shared side gets used.</dd></div>
+<div><dt>No new memory</dt><dd>A cutter keeps its memory. Cutting the same polygon again asks for none.</dd></div>
 </dl>
 </section>
 <section class="examples">

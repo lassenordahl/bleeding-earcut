@@ -38,11 +38,16 @@ test "the examples for flat polygons" {
         (cities[i].longitude, cities[i].latitude)
     }?
     assert triangles.len() == 3
+    cutter.triangulate_with(cities.len(), [], bleeding_earcut.Options {}) { i =>
+        (cities[i].longitude, cities[i].latitude)
+    }?
+    let count = cutter.triangles().len() / 3
+    assert count == 1
 }
 
 test "the examples for 3D" {
     let roof = [math.Vec3.new(p.x, p.y, 3.0) for p in box_at(0.0, 0.0, 9.0)]
-    let up = bleeding_earcut.facing(roof).normalize_or_zero()
+    let up = bleeding_earcut.facing(roof)
     assert up == math.Vec3.Z
 
     let wall = roof.clone()

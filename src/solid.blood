@@ -1,22 +1,24 @@
 /// Polygons in 3D: finding the plane they're in, and turning them into solid shapes.
 namespace bleeding_earcut
 
-/// A closed surface: `indices` has three numbers for each triangle, and each is the number of a
+/// A surface made of triangles: `indices` has three numbers for each triangle, and each is the number of a
 /// position. That's what `bloodvh.Bvh.build` and most renderers take.
 pub struct Mesh {
     pub positions: Vec<math.Vec3>
     pub indices: Vec<u32>
 }
 
-/// Which way a flat outline faces: the side from which it runs counterclockwise. Its length is twice
-/// the area inside. Leave the holes out. An outline without any area gives zero.
+/// Which way a flat outline faces: the side from which it runs counterclockwise. It's one unit long.
+/// Leave the holes out. An outline without any area gives zero.
 ///
 /// ```blood
-/// let up = bleeding_earcut.facing(roof).normalize_or_zero()
+/// let up = bleeding_earcut.facing(roof)
 /// ```
 pub fn facing(outline: [math.Vec3]) -> math.Vec3 {
     let (x, y, z) = normal_of(outline)
-    math.Vec3.new(x.to_f32(), y.to_f32(), z.to_f32())
+    let length = (x * x + y * y + z * z).sqrt()
+    if !(length > 0.0) { return math.Vec3.ZERO }
+    math.Vec3.new((x / length).to_f32(), (y / length).to_f32(), (z / length).to_f32())
 }
 
 /// Cuts a polygon that's anywhere in 3D: a wall, a roof, a face of a solid. Works like
@@ -62,13 +64,16 @@ pub fn Cutter.triangulate_3d(mut c: Cutter, points: [math.Vec3], holes: [u32] = 
 }
 
 /// Pulls a flat polygon along `by` into a solid: a building from its footprint, a letter from its
-/// outline. The result is closed and faces outward, whichever way the outline runs.
+/// outline. The result faces outward, whichever way the outline runs. It's closed as long as no ring
+/// crosses itself or another.
 ///
 /// `by` can point to either side of the polygon. To go straight out of it, scale what `facing` returns;
 /// a negative scale goes the other way.
 ///
-/// The mesh has every point twice: `points` first, then all of them moved by `by`. If `by` doesn't
-/// leave the polygon's plane, there's nothing inside and the mesh is empty.
+/// The mesh has every point twice: `points` first, then all of them moved by `by`. Points that you
+/// repeat stay separate, so a tool that looks for gaps should compare positions, not numbers. If `by`
+/// stays in the polygon's plane, or within a millionth of it, there's nothing inside and the mesh is
+/// empty.
 ///
 /// ```blood
 /// let tower = bleeding_earcut.extrude(footprint, [courtyard_start], math.Vec3.new(0.0, 0.0, 30.0))?
@@ -85,13 +90,20 @@ pub fn Cutter.extrude(mut c: Cutter, points: [math.Vec3], holes: [u32], by: math
     let _ = c.triangulate_3d(points, holes, Options { conforming: true })?
     let end = if holes.is_empty() { points.len() } else { holes[0].to_u64() }
     let (nx, ny, nz) = normal_of(points[0..end])
-    let along = nx * by.x.to_f64() + ny * by.y.to_f64() + nz * by.z.to_f64()
-    if !(along.abs() > 0.0 && by.is_finite()) { return Mesh { positions: [], indices: [] } }
+    if !by.is_finite() { fail .TooFar }
+    let (dx, dy, dz) = (by.x.to_f64(), by.y.to_f64(), by.z.to_f64())
+    let along = nx * dx + ny * dy + nz * dz
+    let far = (nx * nx + ny * ny + nz * nz).sqrt() * (dx * dx + dy * dy + dz * dz).sqrt()
+    if !(along.abs() > 0.000001 * far) { return Mesh { positions: [], indices: [] } }
 
     let count = points.len().to_u32()
     let positions: Vec<math.Vec3> = Vec.with_capacity(points.len() * 2)
     for p in points { positions.push(p) }
-    for p in points { positions.push(p.add(by)) }
+    for p in points {
+        let moved = p.add(by)
+        if !moved.is_finite() { fail .TooFar }
+        positions.push(moved)
+    }
     let indices: Vec<u32> = Vec.with_capacity(c.out.len() * 2 + points.len() * 6)
     let (front, back) = if along > 0.0 { (count, 0u32) } else { (0u32, count) }
     for i in 0..c.out.len() / 3 {

@@ -86,8 +86,7 @@ test "nothing comes out of an outline with nothing inside" {
     assert bleeding_earcut.triangulate([at(1.0, 1.0)])?.is_empty()
     assert bleeding_earcut.triangulate([at(1.0, 1.0), at(2.0, 1.0)])?.is_empty()
     assert bleeding_earcut.triangulate([at(0.0, 0.0), at(1.0, 1.0), at(2.0, 2.0), at(3.0, 3.0)])?.is_empty()
-    // No outline, only a hole.
-    assert bleeding_earcut.triangulate(square(0.0, 0.0, 1.0), [0])?.is_empty()
+    assert bleeding_earcut.triangulate(none, [0])?.is_empty()
 }
 
 test "an outline can repeat its first point at the end, like GeoJSON does" {
@@ -101,6 +100,8 @@ test "bad holes and coordinates are refused, and holes without points are not" {
     let points = frame()
     assert (try bleeding_earcut.triangulate(points, [9])).err() == .Some(bleeding_earcut.Error.BadHole { at: 0 })
     assert (try bleeding_earcut.triangulate(points, [6, 4])).err() == .Some(bleeding_earcut.Error.BadHole { at: 1 })
+    // The easy mistake: listing where every ring starts, with the outline.
+    assert (try bleeding_earcut.triangulate(points, [0, 4])).err() == .Some(bleeding_earcut.Error.BadHole { at: 0 })
     assert bleeding_earcut.triangulate(points, [4, 4, 8])?.len() == 8 * 3
     points[5] = at(1.0, std.f32.NAN)
     assert (try bleeding_earcut.triangulate(points, [4])).err() == .Some(bleeding_earcut.Error.NotFinite { at: 5 })
@@ -130,6 +131,46 @@ test "triangulate_with takes points stored any other way" {
     assert tiny.len() == 2 * 3
 }
 
+test "a cutter takes them any other way too, and keeps the triangles" {
+    let cutter = bleeding_earcut.Cutter.new()
+    let xs: Vec<f64> = [0.0, 1.0, 2.0]
+    cutter.triangulate_with(3, [], bleeding_earcut.Options {}) { i => (xs[i], xs[i] * xs[i]) }?
+    let same = bleeding_earcut.triangulate([at(0.0, 0.0), at(1.0, 1.0), at(2.0, 4.0)])?
+    assert cutter.triangles() == same
+}
+
+test "refining ends, however big or small the numbers are" {
+    for size in [1.0f64, 1e-149, 1e-60, 1e60, 1e77, 1e100, 1e149] {
+        for count in [5u64, 6, 8, 12, 300] {
+            let triangles = bleeding_earcut.triangulate_with(count, [], bleeding_earcut.Options { refine: true }) { i =>
+                let angle = i.to_f64() / count.to_f64() * 6.283185307179586
+                (std.f64.cos(angle) * size, std.f64.sin(angle) * size)
+            }?
+            assert triangles.len() == (count - 2) * 3
+        }
+    }
+}
+
+test "refining works from 1e-70 to 1e70" {
+    // A kite, which has one good diagonal: from 1 to 3.
+    let kite = [(0.0f64, 0.0f64), (4.0, -1.0), (8.0, 0.0), (4.0, 1.0)]
+    for size in [1e-70f64, 1.0, 1e69] {
+        for turn in 0..2u64 {
+            let triangles = bleeding_earcut.triangulate_with(4, [], bleeding_earcut.Options { refine: true }) { i =>
+                let (x, y) = kite[(i + turn) % 4]
+                (x * size, y * size)
+            }?
+            assert triangles.len() == 2 * 3
+            // Both triangles have both ends of it.
+            for end in [1u64, 3] {
+                let uses: u64 = 0
+                for p in triangles { if (p.to_u64() + turn) % 4 == end { uses += 1 } }
+                assert uses == 2
+            }
+        }
+    }
+}
+
 test "deviation is zero for a clean cut, and not for a bow tie" {
     let cutter = bleeding_earcut.Cutter.new()
     let _ = cutter.triangulate(frame(), [4])?
@@ -139,9 +180,15 @@ test "deviation is zero for a clean cut, and not for a bow tie" {
 }
 
 test "a wall is cut on the side it faces" {
+    // However big or small it is.
+    for size in [1e-20f32, 1.0, 1e20, 1e38] {
+        assert bleeding_earcut.facing([math.Vec3.ZERO, math.Vec3.new(size, 0.0, 0.0), math.Vec3.new(0.0, size, 0.0)]) == math.Vec3.Z
+    }
+    assert bleeding_earcut.facing([math.Vec3.ZERO, math.Vec3.X, math.Vec3.X.scale(2.0)]) == math.Vec3.ZERO
+    assert bleeding_earcut.facing([math.Vec3.ZERO, math.Vec3.new(0.0, 3.0, 0.0), math.Vec3.new(0.0, 0.0, 3.0)]) == math.Vec3.X
     // Looking along +y, the outline runs counterclockwise, so it faces the one who looks: -y.
     let wall = [math.Vec3.new(p.x, 7.0, p.y) for p in frame()]
-    assert bleeding_earcut.facing(wall[0..4]) == math.Vec3.new(0.0, -32.0, 0.0)
+    assert bleeding_earcut.facing(wall[0..4]) == math.Vec3.new(0.0, -1.0, 0.0)
     let triangles = bleeding_earcut.triangulate_3d(wall, [4])?
     assert triangles.len() == 8 * 3
     let total = math.Vec3.ZERO
@@ -181,6 +228,19 @@ test "extrude makes a solid that faces outward, either way up" {
     }
     let flat = bleeding_earcut.extrude(floor, [4], math.Vec3.X)?
     assert flat.positions.is_empty() && flat.indices.is_empty()
+    // Tilted, where rounding leaves a little even though it stays in the plane.
+    let (u, n) = (math.Vec3.new(0.6, 0.1, 0.37), math.Vec3.new(-0.2, 0.9, 0.13))
+    let tilted = [math.Vec3.ZERO, u, u.add(n), n]
+    assert bleeding_earcut.extrude(tilted, [], u)?.indices.is_empty()
+    assert bleeding_earcut.extrude(tilted, [], bleeding_earcut.facing(tilted).scale(0.001))?.indices.len() == 12 * 3
+}
+
+test "extrude refuses to go nowhere or too far" {
+    let floor = [math.Vec3.new(p.x, p.y, 3e38) for p in frame()]
+    for by in [std.f32.NAN, std.f32.INFINITY, 3e38] {
+        let solid = try bleeding_earcut.extrude(floor, [4], math.Vec3.new(0.0, 0.0, by))
+        assert solid.err() == .Some(bleeding_earcut.Error.TooFar)
+    }
 }
 
 @budget(max_heap_allocs: 0)
@@ -195,7 +255,7 @@ priv fn cut_again(mut cutter: bleeding_earcut.Cutter, points: [math.Vec2], wall:
     ok && ok2 && ok3
 }
 
-test "a cutter doesn't allocate once it has seen a polygon this big" {
+test "a cutter doesn't allocate when it cuts the same polygon again" {
     let points = frame()
     let wall = [math.Vec3.new(p.x, 7.0, p.y) for p in points]
     let holes: Vec<u32> = [4]

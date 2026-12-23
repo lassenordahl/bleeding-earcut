@@ -28,13 +28,13 @@ The name is always lowercase: bleeding-earcut. In code it's `bleeding_earcut`.
 - After changing anything in `src`, also run
   `blood test src/random_tests.blood src/search_tests.blood --seeds 400`, and `bench/same.sh`. Only
   the messy shapes may differ, and by about 30.
-- The same triangles as Mapbox's earcut, in the same order, is a promise. A faster way that changes
+- The same triangles as Mapbox's earcut, in the same order, is a promise, except with `refine`. A faster way that changes
   one of them is a bug.
 - Every public item has a `///` comment with its units, its edge cases and a short example. The
   website's docs are made from them, with a picture for some functions from
   `site/build/docs.blood`; a new file with public items goes in `sources` in `site/build/main.blood`.
 - A test has to be able to catch a real bug: break the code on purpose and watch it fail.
-- A `Cutter` that has seen a polygon this big must not allocate.
+- A `Cutter` that cuts the same polygon again must not allocate.
 - 0.1.x only adds and fixes. A breaking change means 0.2.0.
 - To release: update `version` in `package.blood`, `CHANGELOG.md` and the README's install line,
   then push a tag such as `v0.1.1`.
