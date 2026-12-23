@@ -1,0 +1,119 @@
+/// The fast ways to look things up must agree with looking at everything, on shapes big enough to
+/// need them.
+namespace bloodcut
+
+priv fn corner(x: u64, y: u64) -> Node { Node { x: x.to_f64(), y: y.to_f64(), i: 0, prev: 0, next: 0, slot: NONE } }
+
+test "the boxes find a blocker exactly when there is one" (seed: u64, mut t: std.Tape) {
+    // Few places for a lot of corners, so that many are right on the edge of an ear or a box.
+    let range = [8u64, 40, 900][t.pick(3)]
+    let count = [10u64, 90, 700][t.pick(3)] + t.pick(9)
+    let b = Blockers {}
+    let all: Vec<Node> = []
+    for i in 0..count {
+        // Corners next to each other are near each other, like in a ring.
+        let n = corner(t.pick(range / 4 + 1) + i * range / count, t.pick(range))
+        n.slot = add_blocker(mut b, n.x, n.y)
+        all.push(n)
+    }
+    if count > FLAT * 4 { box_up(mut b) } else { fill_up(mut b) }
+    let last = all[all.len() - 1].slot
+    for round in 0..30u64 {
+        // Take some away, always the last one, and add a few after the boxes were made.
+        if round > 0 && all.len() > 2 {
+            let at = if round == 1 { all.len() - 1 } else { t.pick(all.len()) }
+            remove_blocker(mut b, all[at].slot)
+            let _ = all.swap_remove(at)?
+            assert round != 1 || !all.any { n => n.slot == last }
+        }
+        if round % 10 == 9 {
+            let n = corner(t.pick(range), t.pick(range))
+            n.slot = new_dent(mut b, n)
+            all.push(n)
+        }
+        let p = corner(t.pick(range), t.pick(range))
+        let q = corner(t.pick(range), t.pick(range))
+        let r = if t.pick(3) == 0 { all[t.pick(all.len())] } else { corner(t.pick(range), t.pick(range)) }
+        if area(p, q, r) >= 0.0 { continue }
+        let slot = blocker_of(b, ear_of(p, q, r))
+        let blocks = [n for n in all if n.slot != r.slot && !same_place(n, p) && in_triangle(p.x, p.y, q.x, q.y, r.x, r.y, n.x, n.y)]
+        assert (slot == NONE) == blocks.is_empty()
+        if slot != NONE {
+            assert blocks.any { n => n.slot == slot }
+            assert still_blocks(b, slot, p, q, r)
+        }
+    }
+}
+
+// An outline shaped like a comb, with a grid of small holes between its teeth. Whole coordinates and
+// repeated heights make for a lot of ties, and points along straight lines get dropped.
+priv fn comb(mut t: std.Tape, mut c: Cutter) -> u32 fails { Error } {
+    let across = 2 + t.pick(8)
+    let up = 1 + t.pick(8)
+    let xs: Vec<(u64, u64)> = []
+    for i in 0..across * 8 + 1 { xs.push((i, 0)) }
+    for i in 0..across * 2 + 1 {
+        let x = across * 8 - i * 4
+        xs.push((x, up * 8 + t.pick(3) * 2))
+        if i < across * 2 { xs.push((x - 2, up * 8 - t.pick(3))) }
+    }
+    let starts: Vec<u64> = []
+    for i in 0..across * up {
+        starts.push(xs.len())
+        let (x, y) = (i % across * 8 + 1 + t.pick(3), i / across * 8 + t.pick(3))
+        if y == 0 { y = 1 }
+        // Often a diamond, sometimes a square with points along its sides.
+        if t.pick(2) == 0 {
+            xs.append_copy([(x, y + 1), (x + 1, y), (x + 2, y + 1), (x + 1, y + 2)])
+        } else {
+            xs.append_copy([(x, y), (x + 1, y), (x + 2, y), (x + 2, y + 1), (x + 2, y + 2), (x, y + 2), (x, y + 1)])
+        }
+    }
+    begin(mut c, xs.len())?
+    for i in 0..xs.len() { add_point(mut c, i, xs[i].0.to_f64(), xs[i].1.to_f64()) }
+    let ring = add_ring(mut c, 0, starts[0], true)
+    for i in 0..starts.len() {
+        let end = if i + 1 < starts.len() { starts[i + 1] } else { xs.len() }
+        let hole = add_ring(mut c, starts[i], end, false)
+        c.holes.push(leftmost(c.nodes, hole))
+    }
+    ring
+}
+
+test "holes are joined where looking at every side in order would join them" (seed: u64, mut t: std.Tape) {
+    let c = Cutter {}
+    let ring = comb(mut t, mut c)?
+    let nodes = c.nodes.clone()
+    c.holes.sort_by { a, b => left_to_right(nodes, a, b) }
+    c.sides.used = 0
+    add_sides(mut c.nodes, mut c.sides, ring, ring, true)
+    c.joining = true
+    for hole in c.holes.clone() {
+        let h = c.nodes[hole.to_u64()]
+        let (hit, corner, touches) = nearest_left_in_order(c.nodes, mut c.sides, h)
+        let want = if touches { corner } else { least_turn_in_order(c.nodes, mut c.sides, h, hit, corner) }
+        assert find_bridge(mut c, hole, ring) == want
+        ring = join(mut c, hole, ring)
+        // Every side that's left is in there once, from where it starts to where it ends.
+        let p = ring
+        let count: u64 = 0
+        while true {
+            let n = c.nodes[p.to_u64()]
+            let prev = c.nodes[n.prev.to_u64()]
+            let i = n.slot.to_u64()
+            assert c.sides.end[i] == p && c.sides.x1[i] == n.x && c.sides.y1[i] == n.y
+            assert c.sides.x0[i] == prev.x && c.sides.y0[i] == prev.y
+            let box = i / BLOCK
+            assert n.x.min(prev.x) >= c.sides.lo_x[box] && n.x.max(prev.x) <= c.sides.hi_x[box]
+            assert n.y.min(prev.y) >= c.sides.lo_y[box] && n.y.max(prev.y) <= c.sides.hi_y[box]
+            count += 1
+            p = n.next
+            if p == ring { break }
+        }
+        let there: u64 = 0
+        for i in 0..c.sides.used {
+            if c.sides.y0[i].is_nan() { assert c.sides.x1[i].is_nan() } else { there += 1 }
+        }
+        assert there == count
+    }
+}

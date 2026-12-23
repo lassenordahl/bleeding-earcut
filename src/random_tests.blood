@@ -201,7 +201,9 @@ test "triangles cover patches of squares exactly" (seed: u64, mut t: std.Tape) {
         for refine in [false, true] {
             for conforming in [false, true] {
                 let options = bloodcut.Options { refine, conforming }
-                check_cut(shape, cutter.triangulate(points, shape.holes, options)?, conforming)
+                let triangles = cutter.triangulate(points, shape.holes, options)?
+                check_cut(shape, triangles, conforming)
+                if refine { assert is_delaunay(shape.spots, triangles) }
                 assert cutter.deviation() == 0.0
             }
         }
@@ -260,6 +262,7 @@ test "a tilted polygon is covered just as exactly, and faces the way its outline
                     upright.push(if backwards { b } else { c })
                 }
                 check_cut(shape, upright, conforming)
+                if refine { assert is_delaunay(shape.spots, upright) }
             }
         }
     }
@@ -325,24 +328,18 @@ test "wobbly shapes with holes get exactly as many triangles as they should" (se
     }
 }
 
-test "refined triangles have no point of a neighbor in their circle" (seed: u64, mut t: std.Tape) {
-    for _ in 0..3 {
-        let shape = patch(mut t)
-        let points = [flat(s) for s in shape.spots]
-        let triangles = bloodcut.triangulate(points, shape.holes, bloodcut.Options { refine: true, conforming: true })?
-        for i in 0..triangles.len() {
-            for j in 0..i {
-                let (a, b) = (triangles[i], triangles[if i % 3 == 2 { i - 2 } else { i + 1 }])
-                if triangles[j] != b || triangles[if j % 3 == 2 { j - 2 } else { j + 1 }] != a { continue }
-                let p = shape.spots[triangles[if i % 3 == 0 { i + 2 } else { i - 1 }].to_u64()]
-                let q = shape.spots[triangles[if j % 3 == 0 { j + 2 } else { j - 1 }].to_u64()]
-                let (s, e) = (shape.spots[a.to_u64()], shape.spots[b.to_u64()])
-                // Swapping is only possible if all four corners stick out.
-                if twice_area([p, s, q]) <= 0 || twice_area([p, q, e]) <= 0 { continue }
-                assert in_circle(p, s, e, q) <= 0
-            }
+// Whether no point is inside the circle through the triangle on the other side of an edge.
+priv fn is_delaunay(spots: [Spot], triangles: [u32]) -> bool {
+    for i in 0..triangles.len() {
+        for j in 0..i {
+            let (a, b) = (triangles[i], triangles[if i % 3 == 2 { i - 2 } else { i + 1 }])
+            if triangles[j] != b || triangles[if j % 3 == 2 { j - 2 } else { j + 1 }] != a { continue }
+            let p = spots[triangles[if i % 3 == 0 { i + 2 } else { i - 1 }].to_u64()]
+            let q = spots[triangles[if j % 3 == 0 { j + 2 } else { j - 1 }].to_u64()]
+            if in_circle(p, spots[a.to_u64()], spots[b.to_u64()], q) > 0 { return false }
         }
     }
+    true
 }
 
 // Above zero if d is inside the circle through a, b and c, exactly.

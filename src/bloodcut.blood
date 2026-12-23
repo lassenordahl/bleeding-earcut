@@ -128,6 +128,29 @@ pub fn triangulate_with(count: u64, holes: [u32], options: Options, point: (u64)
     std.mem.take(mut c.out)
 }
 
+/// A polygon as one list: the outline first and then each hole, with where each hole starts.
+pub struct Polygon<T> {
+    pub points: Vec<T>
+    pub holes: Vec<u32>
+}
+
+/// Puts rings one after the other, which is how the other functions want them. The first is the
+/// outline and the rest are holes, like in GeoJSON.
+///
+/// ```blood
+/// let lake = bloodcut.flatten([shore, island])
+/// let triangles = bloodcut.triangulate(lake.points, lake.holes)?
+/// ```
+pub fn flatten<T: std.Copy>(rings: [Vec<T>]) -> Polygon<T> {
+    let points: Vec<T> = []
+    let holes: Vec<u32> = []
+    for i in 0..rings.len() {
+        if i > 0 { holes.push(points.len().to_u32()) }
+        points.append_copy(rings[i])
+    }
+    Polygon { points, holes }
+}
+
 // Forgets the last polygon, but not its memory.
 priv fn begin(mut c: Cutter, count: u64) fails { Error } {
     if count > 1000000000 { fail .TooManyPoints }

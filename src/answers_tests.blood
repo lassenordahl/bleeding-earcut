@@ -112,6 +112,13 @@ test "bad holes and coordinates are refused, and holes without points are not" {
     assert huge.err() == .Some(bloodcut.Error.NotFinite { at: 0 })
 }
 
+test "flatten puts holes after the outline" {
+    let shape = bloodcut.flatten([square(0.0, 0.0, 4.0), square(1.0, 1.0, 1.0), square(2.5, 2.5, 1.0)])
+    assert shape.holes == [4u32, 8]
+    assert shape.points.len() == 12 && shape.points[8] == at(2.5, 2.5)
+    assert area(shape.points, bloodcut.triangulate(shape.points, shape.holes)?) == 14.0
+}
+
 test "triangulate_with takes points stored any other way" {
     let points = frame()
     let flat = bloodcut.triangulate_with(8, [4], bloodcut.Options {}) { i => (points[i].x.to_f64(), points[i].y.to_f64()) }?
