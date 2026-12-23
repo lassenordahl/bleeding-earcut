@@ -2,23 +2,27 @@
 //
 // The map is the one that Mapbox measures earcut with: every polygon of a set of real map tiles.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { createHash } from "node:crypto";
 
 const out = new URL("./data/", import.meta.url);
 mkdirSync(out, { recursive: true });
+let seed = 1;
 
-const commit = "90f0e76";
-const fixture = new URL(`tiles-${commit}.bin`, out);
-if (!existsSync(fixture)) {
-  const from = `https://raw.githubusercontent.com/mapbox/earcut/${commit}/bench/tiles-fixture.bin`;
-  const answer = await fetch(from);
-  if (!answer.ok) throw new Error(`${from}: ${answer.status}`);
-  writeFileSync(fixture, Buffer.from(await answer.arrayBuffer()));
+// Files from Mapbox's own repository, kept after the first time.
+async function mapbox(path) {
+  const commit = "90f0e76", copy = new URL(`earcut-${commit}/${path}`, out);
+  if (!existsSync(copy)) {
+    const from = `https://raw.githubusercontent.com/mapbox/earcut/${commit}/${path}`;
+    const answer = await fetch(from);
+    if (!answer.ok) throw new Error(`${from}: ${answer.status}`);
+    mkdirSync(new URL("./", copy), { recursive: true });
+    writeFileSync(copy, Buffer.from(await answer.arrayBuffer()));
+  }
+  return readFileSync(copy);
 }
 
 // Each file has the number of polygons, then for each its number of points, of holes, and where
 // those start. The points of all of them follow in a second file.
-function save(name, polygons) {
+function save(name, polygons, Coordinate = Float32Array) {
   const shapes = [polygons.length], points = [];
   for (const rings of polygons) {
     const holes = [];
@@ -31,16 +35,25 @@ function save(name, polygons) {
     shapes.push(count, holes.length, ...holes);
   }
   writeFileSync(new URL(`${name}.u32`, out), Buffer.from(new Uint32Array(shapes).buffer));
-  writeFileSync(new URL(`${name}.f32`, out), Buffer.from(new Float32Array(points).buffer));
+  const kind = Coordinate === Float32Array ? "f32" : "f64";
+  writeFileSync(new URL(`${name}.${kind}`, out), Buffer.from(new Coordinate(points).buffer));
   console.log(`${name}: ${polygons.length} polygons, ${points.length / 2} points`);
 }
 
-save("map", readTiles(readFileSync(fixture)));
+save("map", readTiles(await mapbox("bench/tiles-fixture.bin")));
 save("lakes", [lakes()]);
-// Only for `bench/same.sh`: shapes with touching holes and points along their sides, and messy ones
-// that mostly cross themselves.
-if (process.argv[2]) save("cells", Array.from({ length: +process.argv[2] }, cells));
-if (process.argv[2]) save("messy", Array.from({ length: +process.argv[2] }, messy));
+// Only for `bench/same.sh`: the polygons that earcut is tested with, turned four ways, then shapes
+// with touching holes and points along their sides, and messy ones that mostly cross themselves.
+if (process.argv[2]) {
+  const count = +process.argv[2], tests = [];
+  for (const name of Object.keys(JSON.parse(await mapbox("test/expected.json")).triangles)) {
+    const rings = JSON.parse(await mapbox(`test/fixtures/${name}.json`)).filter((ring) => ring.length);
+    for (const turn of [([x, y]) => [x, y], ([x, y]) => [-y, x], ([x, y]) => [-x, -y], ([x, y]) => [y, -x]]) tests.push(rings.map((ring) => ring.map(turn)));
+  }
+  save("tests", tests, Float64Array);
+  save("cells", Array.from({ length: count }, cells));
+  save("messy", Array.from({ length: count }, messy));
+}
 
 // One big wobbly island with a lot of lakes in it.
 function lakes() {
@@ -78,7 +91,7 @@ function cells() {
     if (!full[at + side]) add(at + 1 + side, at + side);
     if (!full[at - 1]) add(at + side, at);
   });
-  const everyPoint = Math.random() < 0.5, rings = [];
+  const everyPoint = random() < 0.5, rings = [];
   while (next.size) {
     const start = next.keys().next().value, ring = [];
     let at = start, step = 0;
@@ -101,23 +114,26 @@ function cells() {
 
 // Rings of random points on a small grid, which makes for ties, straight lines and repeated points.
 function messy() {
-  const size = pick([3, 5, 9, 30, 1000]), around = Math.random() < 0.5;
+  const size = pick([3, 5, 9, 30, 1000]), around = random() < 0.5;
   const ring = (cx, cy, r, count) => {
-    const angles = Array.from({ length: count }, () => Math.random() * 2 * Math.PI).sort((a, b) => a - b);
+    const angles = Array.from({ length: count }, () => random() * 2 * Math.PI).sort((a, b) => a - b);
     return angles.map((a) => {
-      const k = r * (0.3 + 0.7 * Math.random());
-      return around ? [Math.round(cx + Math.cos(a) * k), Math.round(cy + Math.sin(a) * k)] : [cx, cy].map((c) => Math.round(c + (2 * Math.random() - 1) * r));
+      const k = r * (0.3 + 0.7 * random());
+      return around ? [Math.round(cx + Math.cos(a) * k), Math.round(cy + Math.sin(a) * k)] : [cx, cy].map((c) => Math.round(c + (2 * random() - 1) * r));
     });
   };
   const rings = [ring(0, 0, size, 3 + below(pick([3, 8, 40, 200])))];
   for (let i = pick([0, 0, 1, 3, 12]); i > 0; i--) {
-    const r = size * (0.05 + Math.random() * 0.3);
-    rings.push(ring((Math.random() - 0.5) * size * 1.3, (Math.random() - 0.5) * size * 1.3, r, 1 + below(pick([1, 4, 12]))));
+    const r = size * (0.05 + random() * 0.3);
+    rings.push(ring((random() - 0.5) * size * 1.3, (random() - 0.5) * size * 1.3, r, 1 + below(pick([1, 4, 12]))));
   }
   return rings;
 }
-function below(n) { return Math.floor(Math.random() * n); }
+function below(n) { return Math.floor(random() * n); }
 function pick(list) { return list[below(list.length)]; }
+
+// A small seeded generator, so that every run makes the same shapes.
+function random() { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; }
 
 // The tiles are stored as the drawing commands of Mapbox's vector tiles, one number after another.
 function readTiles(bytes) {

@@ -20,14 +20,6 @@ priv const STICKS_OUT: u32 = 0x80000000
 
 priv const NONE: u32 = std.u32.MAX
 
-// The points between a corner and the next one, dropped because they're on the straight line
-// between them. Numbers into `Cutter.dropped`.
-@derive(Copy)
-priv struct Chain { priv first: u32 = NONE, priv last: u32 = NONE }
-
-@derive(Copy)
-priv struct Dropped { priv i: u32, priv next: u32 }
-
 @inline(always)
 priv fn at(nodes: [Node], p: u32) -> Node { nodes[p.to_u64()] }
 
@@ -158,12 +150,6 @@ priv fn split(mut c: Cutter, a: u32, b: u32) -> u32 {
     c.nodes[first.next.to_u64()].prev = a2
     c.nodes.push(Node { x: second.x, y: second.y, i: second.i, prev: second.prev, next: a2, slot: NONE })
     c.nodes[second.prev.to_u64()].next = b2
-    if c.keep {
-        // The side after a now belongs to its copy, and the cut itself has nothing on it.
-        c.chains.push(c.chains[a.to_u64()])
-        c.chains.push(Chain {})
-        c.chains[a.to_u64()] = Chain {}
-    }
     if c.loose {
         c.is_loose.push(false)
         c.is_loose.push(false)
@@ -172,7 +158,7 @@ priv fn split(mut c: Cutter, a: u32, b: u32) -> u32 {
 }
 
 // Drops corners that are on a straight line, or in the same place as the next one. Goes all the way
-// around until there are none left, or only from `start` to `end` if they differ. Returns a corner
+// around until there are none left, or only from `start` to `until` if they differ. Returns a corner
 // that's still there.
 priv fn tidy(mut c: Cutter, start: u32, until: u32) -> u32 {
     let whole = until == start
@@ -184,10 +170,9 @@ priv fn tidy(mut c: Cutter, start: u32, until: u32) -> u32 {
         let next = c.nodes[n.next.to_u64()]
         let prev = c.nodes[n.prev.to_u64()]
         let fixed = c.loose && c.is_loose[p.to_u64()]
-        if n.next != p && !fixed && (same_place(n, next) || area(prev, n, next) == 0.0) {
+        if n.next != p && !fixed && (same_place(n, next) || (area(prev, n, next) == 0.0 && !(c.keep && is_between(prev, n, next)))) {
             if whole || p == end { end = n.prev }
             c.tidied = true
-            if c.keep { c.drop_between(p, n, prev, next) }
             unlink(mut c.nodes, p)
             if c.joining { drop_side(mut c.sides, n, prev, next) }
             p = n.prev
@@ -201,39 +186,5 @@ priv fn tidy(mut c: Cutter, start: u32, until: u32) -> u32 {
     end
 }
 
-// Remembers that p was on the line from the corner before it to the one after.
-priv fn Cutter.drop_between(mut c: Cutter, p: u32, n: Node, prev: Node, next: Node) {
-    let from = n.prev.to_u64()
-    if is_between(prev, n, next) {
-        let one = c.dropped.len().to_u32()
-        c.dropped.push(Dropped { i: n.i, next: NONE })
-        c.append(from, Chain { first: one, last: one })
-        c.append(from, c.chains[p.to_u64()])
-        return
-    }
-    // The tip of a spike, or a repeated point. Folding a spike shortens the longer of its sides, so
-    // only keep what's still on it.
-    c.append(from, c.chains[p.to_u64()])
-    let link = c.chains[from].first
-    c.chains[from] = Chain {}
-    while link != NONE {
-        let point = c.dropped[link.to_u64()]
-        c.dropped[link.to_u64()].next = NONE
-        if is_between(prev, c.nodes[point.i.to_u64()], next) { c.append(from, Chain { first: link, last: link }) }
-        link = point.next
-    }
-}
-
-// For three points on a line: whether q is strictly between p and r.
+// For three points on a line: whether q is strictly between p and r, so not the tip of a spike.
 priv fn is_between(p: Node, q: Node, r: Node) -> bool { (q.x - p.x) * (r.x - q.x) + (q.y - p.y) * (r.y - q.y) > 0.0 }
-
-priv fn Cutter.append(mut c: Cutter, from: u64, more: Chain) {
-    if more.first == NONE { return }
-    let chain = c.chains[from]
-    if chain.first == NONE {
-        c.chains[from] = more
-        return
-    }
-    c.dropped[chain.last.to_u64()].next = more.first
-    c.chains[from].last = more.last
-}

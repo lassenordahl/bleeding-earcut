@@ -141,7 +141,6 @@ priv fn boxes_of(b: [[f64; 4]; 4]) -> Boxes {
 }
 
 // An ear, ready to be compared with four corners at a time.
-@derive(Copy)
 priv struct Ear {
     priv ax: simd<f64, 4>
     priv ay: simd<f64, 4>

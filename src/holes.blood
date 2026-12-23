@@ -27,8 +27,8 @@ priv struct Sides {
 
 // Joins every hole to the ring that `outer` is on, from left to right. `holes` has a corner of each.
 priv fn join_holes(mut c: Cutter, outer: u32) -> u32 {
-    for i in 0..c.holes.len() { c.holes[i] = leftmost(c.nodes, c.holes[i]) }
     let nodes = c.nodes.view_of()
+    for hole in mut c.holes { hole = leftmost(nodes, hole) }
     c.holes.sort_by { a, b => left_to_right(nodes, a, b) }
     c.sides.used = 0
     add_sides(mut c.nodes, mut c.sides, outer, outer, true)
