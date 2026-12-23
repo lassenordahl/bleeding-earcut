@@ -22,7 +22,9 @@ it's `bleeding_earcut`: Blood won't install a name with a hyphen.
 | `bench/run.sh` | Times it against earcut in JS and Rust, and writes `bench/results.jsonl`, which the site's bars come from |
 | `bench/same.sh` | Compares every triangle with Mapbox's earcut |
 | `site/` | The website: `site/build.sh` writes `site/dist` |
-| `site/viewer` | The pictures, drawn with bloodvh. `shapes.blood` has the ear, and `plan.blood` works out each step |
+| `site/viewer` | The scenes. `network`, `stream`, `world` and `city` are the front page's, one file each. The rest are the docs' pictures: `shapes.blood` has their polygons, and `plan.blood` works out each step |
+| `site/data` | The world map and Lower Manhattan, packed by `site/data/pack.mjs`, which says where they're from |
+| `site/llms.txt` | What a coding agent reads to decide if bleeding-earcut fits. The build adds the install lines |
 | `site/preview/render.mjs` | Redraws the link preview, the README's picture and the icons |
 
 - Run `blood test` as you go, then `blood check && blood lint` once at the end.

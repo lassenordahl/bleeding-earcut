@@ -47,16 +47,16 @@ priv struct Picture { what: u64, show: u64, about: str }
 
 priv fn picture(name: str) -> str {
     let p = match name {
-        "triangulate" => Picture { what: 1, show: 1, about: "An ear being cut into triangles, one by one" }
-        "flatten" => Picture { what: 1, show: 0, about: "The holes in an ear being joined to its outline" }
-        "triangulate_3d" => Picture { what: 1, show: 3, about: "An ear tipping up, with its flat picture on the side of the room it faces" }
-        "facing" => Picture { what: 2, show: 7, about: "A wall with an arrow that points out of it" }
-        "extrude" => Picture { what: 1, show: 5, about: "An ear being pulled up into a solid" }
-        "Cutter.triangulate" => Picture { what: 1, show: 4, about: "An ear that sways, and is cut again for every frame" }
-        "Options" => Picture { what: 1, show: 2, about: "Pairs of thin triangles trading the edge between them" }
+        "triangulate" => Picture { what: 0, show: 1, about: "A piece of artery being cut into triangles, one by one" }
+        "flatten" => Picture { what: 0, show: 0, about: "The holes in an artery being joined to its outline" }
+        "triangulate_3d" => Picture { what: 0, show: 3, about: "An artery tipping up, with its flat picture on the side of the room it faces" }
+        "facing" => Picture { what: 1, show: 6, about: "A wall with an arrow that points out of it" }
+        "extrude" => Picture { what: 0, show: 5, about: "An artery being pulled up into a solid" }
+        "Cutter.triangulate" => Picture { what: 0, show: 4, about: "An artery that sways, and is cut again for every frame" }
+        "Options" => Picture { what: 0, show: 2, about: "Pairs of thin triangles trading the edge between them" }
         _ => return ""
     }
-    "<figure><canvas data-what=\"${p.what}\" data-show=\"${p.show}\" role=\"img\" aria-label=\"${p.about}\"></canvas></figure>\n"
+    "<figure><canvas data-kind=\"view\" data-what=\"${p.what}\" data-show=\"${p.show}\" role=\"img\" aria-label=\"${p.about}\"></canvas></figure>\n"
 }
 
 // A section as HTML. `md` would put a linked heading's address in its id, so the link goes in after.

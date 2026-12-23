@@ -1,15 +1,57 @@
 /// The code on the front page of the site, which copies it from here.
 namespace shapes
 
-// A polygon from GeoJSON: an outline, then its holes.
-pub fn outline(
-    rings: [Vec<math.Vec2>],
+// An artery with cells in it, cut again for every frame.
+pub fn frame(
+    mut cutter: bleeding_earcut.Cutter,
+    wall: [math.Vec2],
+    cells: [Vec<math.Vec2>],
 ) -> Vec<u32> fails { bleeding_earcut.Error } {
-    let ear = bleeding_earcut.flatten(rings)
+    let points = wall.to_vec()
+    let holes: Vec<u32> = []
+    for cell in cells {
+        holes.push(points.len().to_u32())
+        for p in cell { points.push(p) }
+    }
 
-    // Every three numbers are a triangle, and each is the
-    // number of a point in `ear.points`.
-    bleeding_earcut.triangulate(ear.points, ear.holes)?
+    // `refine` avoids thin triangles.
+    let options = bleeding_earcut.Options { refine: true }
+    cutter.triangulate(points, holes, options)?.to_vec()
+}
+
+// Many polygons as one mesh. Each is an outline, then its holes.
+pub fn map(
+    polygons: [Vec<Vec<math.Vec2>>],
+) -> (Vec<math.Vec2>, Vec<u32>) fails { bleeding_earcut.Error } {
+    let points: Vec<math.Vec2> = []
+    let triangles: Vec<u32> = []
+    for rings in polygons {
+        let flat = bleeding_earcut.flatten(rings)
+        let cut = bleeding_earcut.triangulate(flat.points, flat.holes)?
+
+        // Each number in `cut` is the number of a point.
+        let start = points.len().to_u32()
+        for corner in cut { triangles.push(start + corner) }
+        for p in flat.points { points.push(p) }
+    }
+    (points, triangles)
+}
+
+// Footprints pulled up into buildings, ready for bloodvh's rays.
+pub fn city(
+    footprints: [Vec<math.Vec3>],
+    heights: [f32],
+) -> bloodvh.Bvh fails { bleeding_earcut.Error, bloodvh.Error } {
+    let positions: Vec<math.Vec3> = []
+    let indices: Vec<u32> = []
+    for i in 0..footprints.len() {
+        let up = math.Vec3.new(0.0, 0.0, heights[i])
+        let building = bleeding_earcut.extrude(footprints[i], [], up)?
+        let start = positions.len().to_u32()
+        for corner in building.indices { indices.push(start + corner) }
+        for p in building.positions { positions.push(p) }
+    }
+    bloodvh.Bvh.build(positions, indices)?
 }
 
 // A wall with a window in it, wherever the wall stands.
@@ -27,52 +69,22 @@ pub fn wall(
     bleeding_earcut.extrude(points, [start], by)?
 }
 
-// Which building is under the mouse? bloodvh casts the ray.
-pub fn pick(
-    footprints: [Vec<math.Vec3>],
-    heights: [f32],
-    ray: math.Ray,
-) -> Option<u64> fails {
-    bleeding_earcut.Error, bloodvh.Error
-} {
-    let nearest = std.f32.INFINITY
-    let found: Option<u64> = .None
-    for i in 0..footprints.len() {
-        let up = math.Vec3.new(0.0, 0.0, heights[i])
-        let b = bleeding_earcut.extrude(footprints[i], [], up)?
-        let bvh = bloodvh.Bvh.build(b.positions, b.indices)?
-        let .Some(hit) = bvh.raycast(ray) else { continue }
-        if hit.t < nearest {
-            nearest = hit.t
-            found = .Some(i)
-        }
-    }
-    found
-}
-
-// Cut a shape that never holds still, once for every frame.
-pub fn ripple(
-    mut cutter: bleeding_earcut.Cutter,
-    rest: [math.Vec2],
-    holes: [u32],
-    time: f32,
-) -> Vec<u32> fails { bleeding_earcut.Error } {
-    let moved = rest.to_vec()
-    for p in mut moved {
-        p.y += 0.2 * std.f32.sin(p.x - time * 2.0)
-    }
-
-    // No thin triangles, and no new memory for cutting.
-    let options = bleeding_earcut.Options { refine: true }
-    cutter.triangulate(moved, holes, options)?.to_vec()
-}
-
 priv fn square(x: f32, y: f32, size: f32) -> Vec<math.Vec2> {
     [math.Vec2.new(x, y), math.Vec2.new(x + size, y), math.Vec2.new(x + size, y + size), math.Vec2.new(x, y + size)]
 }
 
 test "the front page's code does what it says" {
-    assert outline([square(0.0, 0.0, 9.0), square(1.0, 1.0, 2.0), square(5.0, 5.0, 2.0)])?.len() == 14 * 3
+    let cutter = bleeding_earcut.Cutter.new()
+    for i in 0..9 {
+        let cells = [square(1.0 + i.to_f32() * 0.1, 1.0, 2.0), square(5.0, 5.0, 2.0)]
+        assert frame(mut cutter, square(0.0, 0.0, 9.0), cells)?.len() == 14 * 3
+    }
+
+    let (points, triangles) = map([[square(0.0, 0.0, 9.0), square(1.0, 1.0, 2.0)], [square(20.0, 0.0, 1.0)]])?
+    assert points.len() == 12
+    assert triangles.len() == 10 * 3
+    // The second square's triangles use only its own points.
+    for corner in triangles[24..30] { assert corner >= 8 && corner < 12 }
 
     // Standing on the x axis, with y up, so it faces the viewer at +z.
     let corners = [math.Vec3.new(p.x, p.y, 0.0) for p in square(0.0, 0.0, 4.0)]
@@ -89,18 +101,13 @@ test "the front page's code does what it says" {
     assert hit.side == bloodvh.Side.Front
 
     // Looking along x, the tall one is behind the short one.
-    let near = [math.Vec3.new(p.x, p.y, 0.0) for p in square(0.0, 0.0, 1.0)]
     let far = [math.Vec3.new(p.x, p.y, 0.0) for p in square(5.0, 0.0, 1.0)]
-    let plots = [far, near]
-    let low = math.Ray.new(math.Vec3.new(-3.0, 0.4, 0.5), math.Vec3.X)
-    let high = math.Ray.new(math.Vec3.new(-3.0, 0.4, 2.5), math.Vec3.X)
-    let over = math.Ray.new(math.Vec3.new(-3.0, 0.4, 3.5), math.Vec3.X)
-    assert pick(plots, [3.0f32, 1.0], low)? == .Some(1)
-    assert pick(plots, [3.0f32, 1.0], high)? == .Some(0)
-    assert pick(plots, [3.0f32, 1.0], over)? == .None
-
-    let cutter = bleeding_earcut.Cutter.new()
-    let ring = [math.Vec2.new(i.to_f32(), 0.0) for i in 0..12]
-    for i in 0..12 { ring.push(math.Vec2.new(11.0 - i.to_f32(), 3.0)) }
-    for frame in 0..9 { assert ripple(mut cutter, ring, [], frame.to_f32())?.len() == 22 * 3 }
+    let near = [math.Vec3.new(p.x, p.y, 0.0) for p in square(0.0, 0.0, 1.0)]
+    let town = city([far, near], [3.0f32, 1.0])?
+    let along = math.Vec3.X
+    let .Some(low) = town.raycast(math.Ray.new(math.Vec3.new(-3.0, 0.4, 0.5), along)) else { fail std.Malformed { at: 1 } }
+    let .Some(high) = town.raycast(math.Ray.new(math.Vec3.new(-3.0, 0.4, 2.5), along)) else { fail std.Malformed { at: 2 } }
+    assert low.t == 3.0
+    assert high.t == 8.0
+    assert !town.occluded(math.Ray.new(math.Vec3.new(-3.0, 0.4, 3.5), along))
 }

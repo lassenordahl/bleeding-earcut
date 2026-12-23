@@ -1,28 +1,40 @@
-/* The one color, from blood-lang.org. It marks bleeding-earcut, and the ear is drawn in it. */
+/* The one color, from blood-lang.org. It marks bleeding-earcut, and the arteries are drawn in it. */
 :root { --red: #ff4258; }
 
 /* Both pages share one outer width, one gap between things, and one inset inside things. */
 :root { --gap: 32px; --inset: 20px; --edge: clamp(32px, 6vh, 64px); }
-.stage, .principles, .examples, .other, .docs { width: min(1200px, 100% - 2 * var(--gap)); margin-inline: auto; }
+.example > div, .example.is-small, .speed, .related, .other, .docs { width: min(1200px, 100% - 2 * var(--gap)); margin-inline: auto; }
 
-/* Front page. The first part has the window to itself: the scene across all of it, and the steps in
-   a row underneath. */
-.stage { box-sizing: border-box; display: grid; grid-template: auto minmax(280px, 1fr) 12px auto / minmax(0, 1fr); gap: 24px; height: clamp(640px, 100vh, 960px); padding: var(--edge) 0; }
-.stage header { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 var(--gap); align-items: end; }
-.stage h1 { grid-column: span 2; margin-bottom: -5px; font-size: 2.25rem; line-height: 1; }
-.stage header p { margin: 0; line-height: 1.4; }
+/* Front page. The arteries have the whole window, and the words lie on top of them. */
+.hero { box-sizing: border-box; position: relative; height: 100svh; min-height: 560px; padding: var(--edge) 0; }
+/* As wide as the title, so that the numbers can change without moving the arteries around it. */
+.hero header { position: relative; width: min-content; margin-left: max(var(--gap), 50% - 600px); pointer-events: none; }
+.hero h1 { margin-bottom: 20px; font-size: clamp(1.9rem, 5vw, 4rem); line-height: 1; white-space: nowrap; }
+.hero header p { font-size: var(--ld-prose); line-height: 1.6; }
+.hero a { pointer-events: auto; }
 
-/* Four short promises, on the same columns as the steps. */
-.principles { margin-bottom: calc(1.5 * var(--edge)); }
-:is(.principles, .examples) > h2 { margin: 0 0 var(--gap); font-size: 1.5rem; font-weight: 700; line-height: 1; }
-.principles dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); margin: 0; }
-.principles dt { margin-bottom: 6px; font-size: var(--ld-h2); font-weight: 700; }
-.principles dd { margin: 0; font-size: var(--ld-body); line-height: 1rem; }
+/* An example is a scene as wide as the window, then what it is on the left and its code on the right. */
+.example { margin-bottom: calc(2 * var(--edge)); }
+.example > figure { height: clamp(360px, 64vh, 680px); }
+.example > div { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--gap); margin-top: var(--gap); }
+.example > div > div { display: flex; flex-direction: column; gap: 12px; }
+:is(.example, .speed, .related) h2 { font-size: 1.5rem; font-weight: 700; line-height: 1; }
+:is(.example, .speed) p { max-width: 52ch; font-size: var(--ld-prose); line-height: 1.6; }
+.example pre { box-sizing: border-box; margin: 0; padding: var(--inset); font-size: var(--ld-ui); line-height: 19px; }
+/* A small one has its scene next to its words. */
+.example.is-small { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap); }
+.example.is-small > figure { height: auto; }
+.example.is-small > div { display: flex; flex-direction: column; width: auto; margin: 0; }
+/* What the scene above just did. It keeps its line while there's nothing to say yet. */
+.stats { min-height: 1.6em; font-variant-numeric: tabular-nums; }
+.example .stats { color: var(--ld-ink-2); }
+.hero .stats { min-height: 3.2em; margin-top: 12px; color: var(--ld-ink-2); }
 
-/* Scenes on the left, and the code for them on the right. */
-.examples { margin-bottom: var(--edge); }
-.shapes { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-auto-rows: 1fr; gap: var(--gap); }
-.shapes > pre { box-sizing: border-box; margin: 0; padding: var(--inset); font-size: var(--ld-ui); line-height: 19px; }
+.speed, .related { margin-bottom: calc(1.5 * var(--edge)); }
+.speed > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); margin: var(--gap) 0 20px; }
+.related p, .related li { max-width: 80ch; font-size: var(--ld-prose); line-height: 1.6; }
+.related h2 { margin-bottom: 20px; }
+.related ul { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 0; padding-left: 20px; }
 
 /* Credits, in small print. */
 .other { box-sizing: border-box; margin-bottom: var(--edge); padding-top: 16px; border-top: 1px solid var(--ld-hover); color: var(--ld-ink-3); font-size: var(--ld-ui); line-height: 1.6; }
@@ -30,43 +42,29 @@
 .other p { max-width: 80ch; margin: 0; font-size: inherit; line-height: inherit; }
 
 /* Scenes. */
-figure { position: relative; box-sizing: border-box; min-height: 0; margin: 0; border: 2px solid var(--ld-rule); }
-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; image-rendering: pixelated; }
-canvas:active { cursor: grabbing; }
+figure { position: relative; box-sizing: border-box; min-height: 0; margin: 0; }
+:is(article, .is-small) > figure, article figure { border: 2px solid var(--ld-rule); }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; image-rendering: pixelated; }
+:is([data-kind="view"], [data-kind="world"], [data-kind="city"]) { cursor: grab; }
+:is([data-kind="view"], [data-kind="world"], [data-kind="city"]):active { cursor: grabbing; }
 .views { position: absolute; top: var(--inset); left: var(--inset); display: flex; gap: 14px; font-size: var(--ld-ui); line-height: 1; }
 /* Black behind them, for when the camera is close to something. */
 .views button { padding: 4px; margin: -4px; border: 0; background: var(--ld-bg); color: var(--ld-ink-3); font: inherit; cursor: pointer; }
 .views button:hover { text-decoration: underline; }
 .views [aria-pressed="true"] { color: var(--ld-ink); }
-.slider { display: grid; grid-template-columns: 7ch 1fr 3ch; align-items: center; gap: 12px; font-size: var(--ld-ui); line-height: 1; }
-.slider input { width: 100%; height: 12px; margin: 0; accent-color: var(--ld-ink); }
-.slider output { text-align: right; }
+/* In a scene as wide as the window, they start where the words do. */
+.example:not(.is-small) .views { left: max(var(--gap), 50% - 600px); }
 
-/* The steps take turns, and the line above each one fills while it's on. */
-.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); margin: 0; padding: 0; list-style: none; }
-.steps > li { position: relative; padding-top: 16px; cursor: pointer; }
-.steps > li::before, .steps > li::after { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 2px; background: var(--ld-hover); }
-.steps > li::after { background: var(--red); transform: scaleX(0); transform-origin: left; }
-.steps > .is-on::after { transform: none; }
-.is-playing > .is-on::after { animation: turn 7.2s linear; }
-.is-paused > .is-on::after { animation-play-state: paused; }
-@keyframes turn { from { transform: scaleX(0); } }
-.steps > li > * { opacity: 0.45; transition: opacity var(--ld-hover-t); }
-.steps > .is-on > *, .steps > li:hover > * { opacity: 1; }
-.steps h2 { margin-bottom: 6px; }
-.steps button { padding: 0; border: 0; background: none; color: inherit; font: 700 var(--ld-h2) var(--ld-font); cursor: pointer; }
-.steps .is-on button { color: var(--red); }
-
-.bars { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 10px; margin-top: 10px; font-size: var(--ld-tiny); }
-.bars > span:nth-child(3n) { text-align: right; font-variant-numeric: tabular-nums; }
-.steps .faster { margin-top: 6px; font-size: var(--ld-tiny); }
+.bars { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 10px; font-size: var(--ld-tiny); }
+.bars h3 { grid-column: 1 / -1; margin-bottom: 6px; font-size: var(--ld-h2); font-weight: 700; }
+.bars > span:last-child, .bars > .ms { text-align: right; font-variant-numeric: tabular-nums; }
 .bar { height: 6px; background: var(--ld-hover); }
 .bar > i { display: block; width: calc(var(--part) * 100%); height: 100%; background: var(--ld-ink); transform-origin: left; }
-.bar:nth-child(2) > i { background: var(--red); }
-/* When a step comes on, its bars race: all at the same speed, so the fastest library is done first. */
+.bar.is-ours > i { background: var(--red); }
+/* When the bars come into view, they race: all at the same speed, so the fastest library is done first. */
 .is-on .bar > i { animation: fill calc(var(--part) * 1.6s) linear; }
 @keyframes fill { from { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { .steps > li::after, .bar > i { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .bar > i { animation: none !important; } }
 
 pre .k { color: var(--red); }
 pre .c { color: var(--ld-ink-3); }
@@ -107,20 +105,9 @@ pre { white-space: pre-wrap; }
 
 @media (max-width: 900px) {
   :root { --gap: 20px; --inset: 14px; --edge: 28px; }
-  /* Things that go together sit close, and there's more room before each new thing. */
-  .stage { display: flex; flex-direction: column; height: auto; padding-bottom: 56px; }
-  .stage header { display: flex; flex-direction: column; align-items: start; gap: 12px; }
-  .stage h1 { margin-bottom: 0; font-size: 1.9rem; }
-  /* The scene stays in view while the steps scroll under it, which picks them, so no timer. */
-  .steps { display: flex; flex-direction: column; gap: 32px; }
-  .steps > li::after { animation: none !important; }
-  .scene { position: sticky; top: 0; z-index: 1; flex: none; height: 250px; background: var(--ld-bg); }
-  .slider { margin-bottom: 8px; }
-  .principles dl { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .shapes, .docs, article section { grid-template-columns: minmax(0, 1fr); }
-  .shapes { grid-auto-rows: auto; gap: 12px; }
-  .shapes > pre:not(:last-child) { margin-bottom: 28px; }
-  .shapes > figure { height: 300px; }
+  .example > div, .example.is-small, .docs, article section { grid-template-columns: minmax(0, 1fr); }
+  .example > figure, .example.is-small > figure { height: 380px; }
+  .speed > div { grid-template-columns: minmax(0, 1fr); }
   .docs aside { position: static; max-height: none; }
   .docs nav { display: block; columns: 2; }
   .docs nav a { display: block; margin-bottom: 8px; }

@@ -1,13 +1,14 @@
 # bleeding-earcut
 
-[![A red ear made of triangles, with three drops next to it. A few of the triangles are in the air.](site/preview/card.png)](https://lassenordahl.github.io/bleeding-earcut/)
+[![Red arteries that branch across the picture. Some of them show the triangles they're made of.](site/preview/card.png)](https://lassenordahl.github.io/bleeding-earcut/)
 
 Cuts polygons into triangles, written in [Blood](https://blood-lang.org). Flat ones, ones with
 holes, and ones that stand up in 3D.
 
-Graphics cards only draw triangles, so maps, fonts, floor plans and walls all have to be cut up
-first. An ear is a corner with nothing else in it. Cut it off, look for the next one, and stop when
-nothing is left.
+Use it for maps and GeoJSON, building footprints, floor plans, font outlines, walls, roofs and 3D
+printing. Graphics cards only draw triangles, so all of those have to be cut up first. It works by
+ear clipping: an ear is a corner with nothing else in it. Cut it off, look for the next one, and stop
+when nothing is left.
 
 **[Watch it work in your browser](https://lassenordahl.github.io/bleeding-earcut/)**, or read the
 [API reference](https://lassenordahl.github.io/bleeding-earcut/docs/).
@@ -84,6 +85,33 @@ turns outlines into a part for a 3D printer. The triangles also go straight into
 - 3D points can be a little off their plane. An outline with no area gives no triangles.
 - What a `Cutter` returns is only good until its next cut. The plain functions return a `Vec` that's
   yours.
+
+## Related libraries
+
+These also work with shapes, maps and meshes in Blood:
+
+- [bloodvh](https://lassenordahl.github.io/bloodvh/) casts rays at triangle meshes, and finds
+  collisions and closest points. It takes the mesh that `extrude` returns as it is.
+- [geo](https://github.com/adonm/blood-geo) reads GeoJSON, WKT and WKB, clips and joins polygons, and
+  converts between map projections.
+- [geoio](https://github.com/adonm/blood-geoio) reads and writes Shapefile, FlatGeobuf, GeoPackage and
+  other map files.
+- [pmtiles](https://github.com/adonm/blood-pmtiles) reads and writes PMTiles and MBTiles map tiles.
+
+## Coding agents
+
+Paste this into your project's `AGENTS.md`, so that agents use bleeding-earcut and look its API up:
+
+```text
+Use the bleeding_earcut package to cut polygons into triangles, with or without holes, flat or in 3D,
+and to extrude them into solids. Don't write your own triangulation.
+List its API with `blood map --sig 'bleeding_earcut.*'`, and read
+`blood show --docs bleeding_earcut.triangulate`.
+Reuse one Cutter to cut many polygons.
+```
+
+Agents can also read [`llms.txt`](https://lassenordahl.github.io/bleeding-earcut/llms.txt), or
+[all the docs as one Markdown file](https://lassenordahl.github.io/bleeding-earcut/docs/index.md).
 
 ## Speed
 

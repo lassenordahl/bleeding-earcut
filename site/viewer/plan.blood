@@ -147,9 +147,9 @@ priv fn is_better(a: math.Vec2, b: math.Vec2, c: math.Vec2, d: math.Vec2) -> boo
     ax * (cy * dd - cc * dy) - ay * (cx * dd - cc * dx) + aa * (cx * dy - cy * dx) > 0.002
 }
 
-test "the plan for the ear joins every hole and only ever swaps two whole triangles" {
-    let plan = Plan.new(shapes_of(What.Ear))?
-    assert plan.slits.len() == 3
+test "the plan for the artery joins every hole and only ever swaps two whole triangles" {
+    let plan = Plan.new(shapes_of(What.Artery))?
+    assert plan.slits.len() == 5
     for slit in plan.slits { assert slit.to.x < slit.from.x }
     assert plan.swaps.len() > 5
     let triangles = plan.triangles.clone()
