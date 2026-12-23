@@ -2,7 +2,7 @@
 ///
 /// An ear is a corner that sticks out, with nothing else in the triangle it makes with its two
 /// neighbors. Cutting it off leaves a ring with one corner less.
-namespace bleeding_earcut
+namespace blood_earcut
 
 // Cuts everything inside `start`'s ring. If it has to be split in two, both halves wait in
 // `c.waiting`.

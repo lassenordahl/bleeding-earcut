@@ -1,5 +1,5 @@
 /// Arteries as a flat shape. Each is a line with a width, and where lines meet, their walls grow into
-/// each other. The walls are then traced into the outlines and holes that bleeding-earcut takes.
+/// each other. The walls are then traced into the outlines and holes that blood-earcut takes.
 namespace viewer
 
 // A piece of an artery. `from` and `to` are how far the blood has come at either end.
@@ -288,7 +288,7 @@ test "a ring of artery is one outline with one hole, and cutting it covers it on
     let sheets = t.trace()
     assert sheets.len() == 1
     assert sheets[0].holes.len() == 1
-    let triangles = bleeding_earcut.triangulate(sheets[0].points, sheets[0].holes)?
+    let triangles = blood_earcut.triangulate(sheets[0].points, sheets[0].holes)?
     // The area of a ring from 60 to 100.
     assert (area_of(sheets[0].points, triangles) / 20106.0 - 1.0).abs() < 0.02
     // Tracing again finds the same walls.

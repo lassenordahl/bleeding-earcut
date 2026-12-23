@@ -1,24 +1,24 @@
 <main class="hero">
-<canvas data-kind="network" role="img" aria-label="Red arteries that branch across the whole window and pulse. Their triangles show as each pulse goes by, and around the pointer."></canvas>
 <header>
-<h1>bleeding-earcut</h1>
+<h1>blood-earcut</h1>
+<div>
 <p>Cuts polygons into triangles, in <a href="https://blood-lang.org">Blood</a>.</p>
-<p><a href="./docs/">Docs</a> · <a href="https://github.com/lassenordahl/bleeding-earcut">GitHub</a></p>
+<p><a href="./docs/">Docs</a> · <a href="https://github.com/lassenordahl/blood-earcut">GitHub</a></p>
 <p class="stats"></p>
+</div>
 </header>
+<figure><canvas data-kind="city" data-file="manhattan.bin" data-views="Diagonal,Top down" tabindex="0" role="img" aria-label="The buildings of Lower Manhattan in 3D, with the one under the pointer outlined. Drag or use the arrow keys to turn it."></canvas></figure>
 </main>
 <section class="example">
-<figure><canvas data-kind="stream" role="img" aria-label="One artery up close, made of flat triangles, with blood cells drifting through it"></canvas></figure>
 <div>
 <div>
-<h2>Blood cells</h2>
-<p>Each cell is a hole in the artery. They move, so the whole shape is cut again for every frame. The cutter keeps its memory in between.</p>
-<p class="stats"></p>
+<h2>Lower Manhattan</h2>
+<p>Every footprint is pulled up to its real height, courtyards included. <a href="https://lassenordahl.github.io/bloodvh/">bloodvh</a> finds the building under the pointer.</p>
 </div>
-{code frame}
+{code city}
 </div>
 </section>
-<section class="example">
+<section class="example is-tall">
 <figure><canvas data-kind="world" data-file="world.bin" data-views="World,Scandinavia,Greece,Indonesia" tabindex="0" role="img" aria-label="A map of every country, cut into triangles. Drag or use the arrow keys to move it."></canvas></figure>
 <div>
 <div>
@@ -30,26 +30,29 @@
 </div>
 </section>
 <section class="example">
-<figure><canvas data-kind="city" data-file="manhattan.bin" data-views="Diagonal,Top down" tabindex="0" role="img" aria-label="The buildings of Lower Manhattan in 3D, with the one under the pointer outlined. Drag or use the arrow keys to turn it."></canvas></figure>
+<figure><canvas data-kind="network" role="img" aria-label="Red arteries that branch and pulse. Their triangles show as each pulse goes by, and around the pointer."></canvas></figure>
 <div>
 <div>
-<h2>Lower Manhattan</h2>
-<p>Every footprint is pulled up to its real height, courtyards included. <a href="https://lassenordahl.github.io/bloodvh/">bloodvh</a> finds the building under the pointer.</p>
+<h2>Arteries</h2>
+<p>They pulse, so the whole network is cut again for every frame. The cutter keeps its memory in between.</p>
 <p class="stats"></p>
 </div>
-{code city}
+{code frame}
 </div>
 </section>
-<section class="example is-small">
+<div class="pair">
+<section class="example">
+<figure><canvas data-kind="stream" role="img" aria-label="One artery up close, made of flat triangles, with blood cells drifting through it"></canvas></figure>
+<h2>Blood cells</h2>
+<p>Each cell is a hole that moves.</p>
+<p class="stats"></p>
+</section>
+<section class="example">
 <figure><canvas data-kind="view" data-what="1" data-show="6" role="img" aria-label="A wall with a window and a door in it, getting thicker"></canvas></figure>
-<div>
-<div>
 <h2>A wall</h2>
-<p>Polygons can face any direction, so walls and roofs go in as they are.</p>
-</div>
-{code wall}
-</div>
+<p>Polygons can face any direction, so walls and roofs go in as they are. <a href="./docs/#extrude">How to extrude one</a></p>
 </section>
+</div>
 <section class="speed">
 <h2>Speed</h2>
 <div>

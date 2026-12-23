@@ -15,7 +15,6 @@ onmessage = async ({ data }) => {
   }
   const scene = scenes[data.id];
   scene.stale = true;
-  if (data.words) scene.words = data.words;
   if (data.size) scene.box = data.size;
   if ("still" in data) scene.still = data.still;
   if ("visible" in data) scene.visible = data.visible;
@@ -59,7 +58,6 @@ function resize(blood, scene) {
   scene.pixels = blood.blood_alloc(scene.size, 16) >>> 0;
   scene.picture = scene.pen.createImageData(width, height);
   scene.cell ??= 2;
-  if (scene.words) call(blood, scene, "words", ...scene.words.map((side) => side / scene.zoom));
   call(blood, scene, "resize", width, height, scene.cell);
   scene.stale = true;
 }

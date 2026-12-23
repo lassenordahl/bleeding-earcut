@@ -1,6 +1,6 @@
-# bleeding-earcut
+# blood-earcut
 
-[![Red arteries that branch across the picture. Some of them show the triangles they're made of.](site/preview/card.png)](https://lassenordahl.github.io/bleeding-earcut/)
+[![The buildings of Lower Manhattan in red, seen from above and to the side.](site/preview/card.png)](https://lassenordahl.github.io/blood-earcut/)
 
 Cuts polygons into triangles, written in [Blood](https://blood-lang.org). Flat ones, ones with
 holes, and ones that stand up in 3D.
@@ -10,24 +10,24 @@ printing. Graphics cards only draw triangles, so all of those have to be cut up 
 ear clipping: an ear is a corner with nothing else in it. Cut it off, look for the next one, and stop
 when nothing is left.
 
-**[Watch it work in your browser](https://lassenordahl.github.io/bleeding-earcut/)**, or read the
-[API reference](https://lassenordahl.github.io/bleeding-earcut/docs/).
+**[Watch it work in your browser](https://lassenordahl.github.io/blood-earcut/)**, or read the
+[API reference](https://lassenordahl.github.io/blood-earcut/docs/).
 
 ## Install
 
 ```sh
-blood pkg add github:lassenordahl/bleeding-earcut@v0.1.0 --name=bleeding_earcut
+blood pkg add github:lassenordahl/blood-earcut@v0.2.0 --name=blood_earcut
 blood pkg add math
 ```
 
-It's `bleeding_earcut` to Blood, because names there can't have a hyphen.
+It's `blood_earcut` to Blood, because names there can't have a hyphen.
 
 ## Use
 
 ```blood
 namespace room
 
-pub fn main() needs { std.sys.Host } fails { std.sys.IoError, bleeding_earcut.Error } {
+pub fn main() needs { std.sys.Host } fails { std.sys.IoError, blood_earcut.Error } {
     // A floor, 6 by 4, with a hole in it for the stairs.
     let outline: Vec<math.Vec2> = [
         math.Vec2.new(0.0, 0.0), math.Vec2.new(6.0, 0.0)
@@ -37,15 +37,15 @@ pub fn main() needs { std.sys.Host } fails { std.sys.IoError, bleeding_earcut.Er
         math.Vec2.new(4.0, 1.0), math.Vec2.new(5.0, 1.0)
         math.Vec2.new(5.0, 3.0), math.Vec2.new(4.0, 3.0)
     ]
-    let floor = bleeding_earcut.flatten([outline, stairs])
+    let floor = blood_earcut.flatten([outline, stairs])
 
     // Every three numbers are a triangle, and each is the number of a point.
-    let triangles = bleeding_earcut.triangulate(floor.points, floor.holes)?
+    let triangles = blood_earcut.triangulate(floor.points, floor.holes)?
     std.sys.Stdio.write_out("${triangles.len() / 3} triangles\n")?
 
     // The same floor as a solid slab, 0.2 thick.
     let points = [math.Vec3.new(p.x, p.y, 0.0) for p in floor.points]
-    let slab = bleeding_earcut.extrude(points, floor.holes, math.Vec3.new(0.0, 0.0, 0.2))?
+    let slab = blood_earcut.extrude(points, floor.holes, math.Vec3.new(0.0, 0.0, 0.2))?
     std.sys.Stdio.write_out("${slab.indices.len() / 3} around the slab\n")?
 }
 ```
@@ -63,7 +63,7 @@ pub fn main() needs { std.sys.Host } fails { std.sys.IoError, bleeding_earcut.Er
 | Cut many polygons, reusing memory | `Cutter.new()`, then `cutter.triangulate(points, holes)?` |
 | Ask how well the last cut went | `cutter.deviation()` |
 
-[`examples/print`](https://github.com/lassenordahl/bleeding-earcut/blob/main/examples/print/main.blood)
+[`examples/print`](https://github.com/lassenordahl/blood-earcut/blob/main/examples/print/main.blood)
 turns outlines into a part for a 3D printer. The triangles also go straight into
 [bloodvh](https://github.com/lassenordahl/bloodvh), for casting rays at them.
 
@@ -100,18 +100,18 @@ These also work with shapes, maps and meshes in Blood:
 
 ## Coding agents
 
-Paste this into your project's `AGENTS.md`, so that agents use bleeding-earcut and look its API up:
+Paste this into your project's `AGENTS.md`, so that agents use blood-earcut and look its API up:
 
 ```text
-Use the bleeding_earcut package to cut polygons into triangles, with or without holes, flat or in 3D,
+Use the blood_earcut package to cut polygons into triangles, with or without holes, flat or in 3D,
 and to extrude them into solids. Don't write your own triangulation.
-List its API with `blood map --sig 'bleeding_earcut.*'`, and read
-`blood show --docs bleeding_earcut.triangulate`.
+List its API with `blood map --sig 'blood_earcut.*'`, and read
+`blood show --docs blood_earcut.triangulate`.
 Reuse one Cutter to cut many polygons.
 ```
 
-Agents can also read [`llms.txt`](https://lassenordahl.github.io/bleeding-earcut/llms.txt), or
-[all the docs as one Markdown file](https://lassenordahl.github.io/bleeding-earcut/docs/index.md).
+Agents can also read [`llms.txt`](https://lassenordahl.github.io/blood-earcut/llms.txt), or
+[all the docs as one Markdown file](https://lassenordahl.github.io/blood-earcut/docs/index.md).
 
 ## Speed
 
@@ -121,7 +121,7 @@ faster when every polygon is tiny.
 Each number is the milliseconds for the whole job in its row. Lower is better. They're the best of
 nine runs on one thread of an Intel i9-11900K under Linux.
 
-| Job | bleeding-earcut | [earcut](https://crates.io/crates/earcut) 0.4.12, Rust | [earcut](https://github.com/mapbox/earcut) 3.3.0, JS |
+| Job | blood-earcut | [earcut](https://crates.io/crates/earcut) 0.4.12, Rust | [earcut](https://github.com/mapbox/earcut) 3.3.0, JS |
 |---|---:|---:|---:|
 | Cut 119,680 map polygons | **191 ms** | 230 ms | 510 ms |
 | Only the 89,187 with 12 points or fewer | 13 ms | **9 ms** | 27 ms |
@@ -135,7 +135,7 @@ that pick two of the three coordinates. Run `bench/run.sh` to time it on your ma
 
 ### The same cuts
 
-Without `refine`, bleeding-earcut returns the same triangles as earcut 3.3.0, in the same order.
+Without `refine`, blood-earcut returns the same triangles as earcut 3.3.0, in the same order.
 `bench/same.sh` compares every number:
 
 | Polygons | Different |
@@ -154,7 +154,7 @@ What a web page downloads to cut a polygon with a hole. In JavaScript, use Mapbo
 
 | | Compressed (gzip) | Uncompressed |
 |---|---:|---:|
-| bleeding-earcut, as WebAssembly | 23 KB | 57 KB |
+| blood-earcut, as WebAssembly | 23 KB | 57 KB |
 | earcut in Rust, as WebAssembly | 20 KB | 47 KB |
 | earcut in JS | **3 KB** | **8 KB** |
 
@@ -162,11 +162,11 @@ A KB is 1,000 bytes. Run `bench/size/run.sh` to measure it again.
 
 ## Versions
 
-Tested with Blood 0.0.19. 0.1.x releases only add and fix; anything that breaks your code waits
-for 0.2.0. See the [changelog](https://github.com/lassenordahl/bleeding-earcut/blob/main/CHANGELOG.md).
+Tested with Blood 0.0.19. 0.2.x releases only add and fix; anything that breaks your code waits
+for 0.3.0. Version 0.1.0 was called bleeding-earcut. See the [changelog](https://github.com/lassenordahl/blood-earcut/blob/main/CHANGELOG.md).
 
 ## License
 
-[MIT](https://github.com/lassenordahl/bleeding-earcut/blob/main/LICENSE). The way it cuts is ported
+[MIT](https://github.com/lassenordahl/blood-earcut/blob/main/LICENSE). The way it cuts is ported
 from [Mapbox's earcut](https://github.com/mapbox/earcut), whose license is in there too. Mapbox isn't
 involved in this one.

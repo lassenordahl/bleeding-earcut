@@ -1,6 +1,6 @@
 namespace room
 
-pub fn main() needs { std.sys.Host } fails { std.sys.IoError, bleeding_earcut.Error } {
+pub fn main() needs { std.sys.Host } fails { std.sys.IoError, blood_earcut.Error } {
     // A floor, 6 by 4, with a hole in it for the stairs.
     let outline: Vec<math.Vec2> = [
         math.Vec2.new(0.0, 0.0), math.Vec2.new(6.0, 0.0)
@@ -10,14 +10,14 @@ pub fn main() needs { std.sys.Host } fails { std.sys.IoError, bleeding_earcut.Er
         math.Vec2.new(4.0, 1.0), math.Vec2.new(5.0, 1.0)
         math.Vec2.new(5.0, 3.0), math.Vec2.new(4.0, 3.0)
     ]
-    let floor = bleeding_earcut.flatten([outline, stairs])
+    let floor = blood_earcut.flatten([outline, stairs])
 
     // Every three numbers are a triangle, and each is the number of a point.
-    let triangles = bleeding_earcut.triangulate(floor.points, floor.holes)?
+    let triangles = blood_earcut.triangulate(floor.points, floor.holes)?
     std.sys.Stdio.write_out("${triangles.len() / 3} triangles\n")?
 
     // The same floor as a solid slab, 0.2 thick.
     let points = [math.Vec3.new(p.x, p.y, 0.0) for p in floor.points]
-    let slab = bleeding_earcut.extrude(points, floor.holes, math.Vec3.new(0.0, 0.0, 0.2))?
+    let slab = blood_earcut.extrude(points, floor.holes, math.Vec3.new(0.0, 0.0, 0.2))?
     std.sys.Stdio.write_out("${slab.indices.len() / 3} around the slab\n")?
 }

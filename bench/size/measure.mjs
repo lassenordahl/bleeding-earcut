@@ -5,7 +5,7 @@ import { gzipSync } from "node:zlib";
 const file = (name) => new URL(`../bin/size-${name}`, import.meta.url);
 const wasm = (name) => new WebAssembly.Instance(new WebAssembly.Module(readFileSync(file(name)))).exports.query;
 const programs = [
-  ["bleeding-earcut", "bleeding-earcut.wasm", wasm("bleeding-earcut.wasm")],
+  ["blood-earcut", "blood-earcut.wasm", wasm("blood-earcut.wasm")],
   ["earcut (Rust)", "rust.wasm", wasm("rust.wasm")],
   ["earcut (JS)", "js.mjs", (await import(file("js.mjs"))).query],
 ];

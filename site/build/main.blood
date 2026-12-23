@@ -34,8 +34,8 @@ priv fn build() needs { std.sys.Fs } fails { Problem, std.sys.IoError, std.Malfo
     let related = section(readme, "Related libraries")?
     home = home.replace("{related}", section_html(related))
     write("site/dist/index.html", fill(page, Page {
-        name: "bleeding-earcut"
-        title: "bleeding-earcut: polygon triangulation for Blood"
+        name: "blood-earcut"
+        title: "blood-earcut: polygon triangulation for Blood"
         about: "A polygon triangulation library written in Blood. Ear clipping for polygons with holes, GeoJSON and map shapes, walls and roofs in 3D, and solids."
         path: ""
         root: "./"
@@ -52,16 +52,16 @@ priv fn build() needs { std.sys.Fs } fails { Problem, std.sys.IoError, std.Malfo
     for part in [section(readme, "Use")?, api, section(readme, "Good to know")?, related, section(readme, "Coding agents")?, section(readme, "Speed")?, section(readme, "Versions")?, section(readme, "License")?] { docs.push(part) }
     let body = std.sys.Fs.read_text("site/docs.html")?.replace("{menu}", menu(docs)).replace("{body}", article(docs))
     write("site/dist/docs/index.html", fill(page, Page {
-        name: "bleeding-earcut docs"
-        title: "bleeding-earcut docs: cut polygons into triangles in Blood"
-        about: "How to install and use bleeding-earcut, a polygon triangulation library for Blood, with examples and the full API."
+        name: "blood-earcut docs"
+        title: "blood-earcut docs: cut polygons into triangles in Blood"
+        about: "How to install and use blood-earcut, a polygon triangulation library for Blood, with examples and the full API."
         path: "docs/"
         root: "../"
         body
     }))?
     // On its own, the Markdown has to say what it's about.
     let intro = "Cuts polygons into triangles, written in [Blood](https://blood-lang.org). Flat ones, ones with holes, and ones that stand up in 3D."
-    write("site/dist/docs/index.md", "# bleeding-earcut\n\n$intro\n\n$docs")?
+    write("site/dist/docs/index.md", "# blood-earcut\n\n$intro\n\n$docs")?
     let install = section(readme, "Install")?
     write("site/dist/llms.txt", std.sys.Fs.read_text("site/llms.txt")?.replace("{install}\n", install))?
 }
@@ -69,7 +69,7 @@ priv fn build() needs { std.sys.Fs } fails { Problem, std.sys.IoError, std.Malfo
 // Every file with something public in it, the main one first.
 priv fn sources() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let out = ""
-    for name in ["bleeding_earcut", "solid"] {
+    for name in ["blood_earcut", "solid"] {
         out.push(std.sys.Fs.read_text("src/$name.blood")?)
         out.push("\n")
     }

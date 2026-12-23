@@ -1,5 +1,5 @@
 /// Hand-worked answers: every promise in the docs, checked once.
-namespace bleeding_earcut.tests
+namespace blood_earcut.tests
 
 priv fn at(x: f32, y: f32) -> math.Vec2 { math.Vec2.new(x, y) }
 
@@ -31,11 +31,11 @@ priv fn area(points: [math.Vec2], triangles: [u32]) -> f32 needs { std.test.Asse
 
 test "cuts the same triangles as Mapbox's earcut, in the same order" {
     let points = [at(10.0, 0.0), at(0.0, 50.0), at(60.0, 60.0), at(70.0, 10.0)]
-    assert bleeding_earcut.triangulate(points)? == [1u32, 0, 3, 1, 3, 2]
+    assert blood_earcut.triangulate(points)? == [1u32, 0, 3, 1, 3, 2]
 }
 
 test "a hole stays open" {
-    let triangles = bleeding_earcut.triangulate(frame(), [4])?
+    let triangles = blood_earcut.triangulate(frame(), [4])?
     assert triangles.len() == 8 * 3
     assert area(frame(), triangles) == 12.0
 }
@@ -44,14 +44,14 @@ test "triangles run counterclockwise, whichever way the outline and holes do" {
     for (first, second) in [(false, false), (true, false), (false, true), (true, true)] {
         let points = frame()
         let turned = [if i < 4 { if first { points[3 - i] } else { points[i] } } else { if second { points[11 - i] } else { points[i] } } for i in 0..8u64]
-        assert area(turned, bleeding_earcut.triangulate(turned, [4])?) == 12.0
+        assert area(turned, blood_earcut.triangulate(turned, [4])?) == 12.0
     }
 }
 
 test "triangles meet at a hole with one point" {
     let points = square(0.0, 0.0, 4.0)
     points.push(at(1.0, 2.0))
-    let triangles = bleeding_earcut.triangulate(points, [4])?
+    let triangles = blood_earcut.triangulate(points, [4])?
     assert triangles.len() == 4 * 3
     assert area(points, triangles) == 16.0
     for i in 0..4u64 { assert has(triangles, i, 4) }
@@ -60,9 +60,9 @@ test "triangles meet at a hole with one point" {
 test "a point in the middle of a side is only sure to be used when asked" {
     let points = frame()
     points.insert(1, at(2.0, 0.0))?
-    let plain = bleeding_earcut.triangulate(points, [5])?
+    let plain = blood_earcut.triangulate(points, [5])?
     assert plain.len() == 8 * 3 && !plain.contains(1)
-    let every = bleeding_earcut.triangulate(points, [5], bleeding_earcut.Options { conforming: true })?
+    let every = blood_earcut.triangulate(points, [5], blood_earcut.Options { conforming: true })?
     assert every.len() == 9 * 3 && every.contains(1)
     assert area(points, every) == 12.0
 }
@@ -72,7 +72,7 @@ test "refine swaps the long way across for the short way" {
     let points = [at(0.0, 0.0), at(4.0, -1.0), at(8.0, 0.0), at(4.0, 1.0)]
     for from in 0..4u64 {
         let turned = [points[(from + i) % 4] for i in 0..4u64]
-        let triangles = bleeding_earcut.triangulate(turned, [], bleeding_earcut.Options { refine: true })?
+        let triangles = blood_earcut.triangulate(turned, [], blood_earcut.Options { refine: true })?
         assert triangles.len() == 2 * 3
         for i in 0..2u64 {
             assert has(triangles, i, ((5 - from) % 4).to_u32()) && has(triangles, i, ((7 - from) % 4).to_u32())
@@ -82,79 +82,79 @@ test "refine swaps the long way across for the short way" {
 
 test "nothing comes out of an outline with nothing inside" {
     let none: Vec<math.Vec2> = []
-    assert bleeding_earcut.triangulate(none)?.is_empty()
-    assert bleeding_earcut.triangulate([at(1.0, 1.0)])?.is_empty()
-    assert bleeding_earcut.triangulate([at(1.0, 1.0), at(2.0, 1.0)])?.is_empty()
-    assert bleeding_earcut.triangulate([at(0.0, 0.0), at(1.0, 1.0), at(2.0, 2.0), at(3.0, 3.0)])?.is_empty()
-    assert bleeding_earcut.triangulate(none, [0])?.is_empty()
+    assert blood_earcut.triangulate(none)?.is_empty()
+    assert blood_earcut.triangulate([at(1.0, 1.0)])?.is_empty()
+    assert blood_earcut.triangulate([at(1.0, 1.0), at(2.0, 1.0)])?.is_empty()
+    assert blood_earcut.triangulate([at(0.0, 0.0), at(1.0, 1.0), at(2.0, 2.0), at(3.0, 3.0)])?.is_empty()
+    assert blood_earcut.triangulate(none, [0])?.is_empty()
 }
 
 test "a hole can touch the middle of a side" {
     let diamond: Vec<math.Vec2> = [at(0.0, 2.0), at(1.0, 1.0), at(2.0, 2.0), at(1.0, 3.0)]
     let points = square(0.0, 0.0, 4.0)
     points.append_copy(diamond)
-    let triangles = bleeding_earcut.triangulate(points, [4])?
+    let triangles = blood_earcut.triangulate(points, [4])?
     assert triangles.len() == 7 * 3 && area(points, triangles) == 14.0
     // And the side of another hole.
     let next_to_it: Vec<math.Vec2> = [at(1.5, 1.5), at(2.5, 0.5), at(3.0, 1.0)]
     points.append_copy(next_to_it)
-    assert area(points, bleeding_earcut.triangulate(points, [4, 8])?) == 13.5
+    assert area(points, blood_earcut.triangulate(points, [4, 8])?) == 13.5
 }
 
 test "an outline can repeat its first point at the end, like GeoJSON does" {
     let points = square(0.0, 0.0, 2.0)
     points.push(at(0.0, 0.0))
-    let triangles = bleeding_earcut.triangulate(points)?
+    let triangles = blood_earcut.triangulate(points)?
     assert triangles.len() == 2 * 3 && area(points, triangles) == 4.0
 }
 
 test "bad holes and coordinates are refused, and holes without points are not" {
     let points = frame()
-    assert (try bleeding_earcut.triangulate(points, [9])).err() == .Some(bleeding_earcut.Error.BadHole { at: 0 })
-    assert (try bleeding_earcut.triangulate(points, [6, 4])).err() == .Some(bleeding_earcut.Error.BadHole { at: 1 })
+    assert (try blood_earcut.triangulate(points, [9])).err() == .Some(blood_earcut.Error.BadHole { at: 0 })
+    assert (try blood_earcut.triangulate(points, [6, 4])).err() == .Some(blood_earcut.Error.BadHole { at: 1 })
     // The easy mistake: listing where every ring starts, with the outline.
-    assert (try bleeding_earcut.triangulate(points, [0, 4])).err() == .Some(bleeding_earcut.Error.BadHole { at: 0 })
-    assert bleeding_earcut.triangulate(points, [4, 4, 8])?.len() == 8 * 3
+    assert (try blood_earcut.triangulate(points, [0, 4])).err() == .Some(blood_earcut.Error.BadHole { at: 0 })
+    assert blood_earcut.triangulate(points, [4, 4, 8])?.len() == 8 * 3
     points[5] = at(1.0, std.f32.NAN)
-    assert (try bleeding_earcut.triangulate(points, [4])).err() == .Some(bleeding_earcut.Error.NotFinite { at: 5 })
+    assert (try blood_earcut.triangulate(points, [4])).err() == .Some(blood_earcut.Error.NotFinite { at: 5 })
     points[5] = at(std.f32.INFINITY, 1.0)
-    assert (try bleeding_earcut.triangulate(points, [4])).err() == .Some(bleeding_earcut.Error.NotFinite { at: 5 })
+    assert (try blood_earcut.triangulate(points, [4])).err() == .Some(blood_earcut.Error.NotFinite { at: 5 })
     let standing = [math.Vec3.new(p.x, p.y, 0.0) for p in points]
-    assert (try bleeding_earcut.triangulate_3d(standing, [4])).err() == .Some(bleeding_earcut.Error.NotFinite { at: 5 })
-    let huge = try bleeding_earcut.triangulate_with(3, [], bleeding_earcut.Options {}) { i => (1e200, i.to_f64()) }
-    assert huge.err() == .Some(bleeding_earcut.Error.NotFinite { at: 0 })
+    assert (try blood_earcut.triangulate_3d(standing, [4])).err() == .Some(blood_earcut.Error.NotFinite { at: 5 })
+    let huge = try blood_earcut.triangulate_with(3, [], blood_earcut.Options {}) { i => (1e200, i.to_f64()) }
+    assert huge.err() == .Some(blood_earcut.Error.NotFinite { at: 0 })
 }
 
 test "flatten puts holes after the outline" {
-    let shape = bleeding_earcut.flatten([square(0.0, 0.0, 4.0), square(1.0, 1.0, 1.0), square(2.5, 2.5, 1.0)])
+    let shape = blood_earcut.flatten([square(0.0, 0.0, 4.0), square(1.0, 1.0, 1.0), square(2.5, 2.5, 1.0)])
     assert shape.holes == [4u32, 8]
     assert shape.points.len() == 12 && shape.points[8] == at(2.5, 2.5)
-    assert area(shape.points, bleeding_earcut.triangulate(shape.points, shape.holes)?) == 14.0
+    assert area(shape.points, blood_earcut.triangulate(shape.points, shape.holes)?) == 14.0
 }
 
 test "triangulate_with takes points stored any other way" {
     let points = frame()
-    let flat = bleeding_earcut.triangulate_with(8, [4], bleeding_earcut.Options {}) { i => (points[i].x.to_f64(), points[i].y.to_f64()) }?
-    assert flat == bleeding_earcut.triangulate(points, [4])?
+    let flat = blood_earcut.triangulate_with(8, [4], blood_earcut.Options {}) { i => (points[i].x.to_f64(), points[i].y.to_f64()) }?
+    assert flat == blood_earcut.triangulate(points, [4])?
     // These four points are closer together than f32 can tell at 100 degrees.
-    let tiny = bleeding_earcut.triangulate_with(4, [], bleeding_earcut.Options {}) { i =>
+    let tiny = blood_earcut.triangulate_with(4, [], blood_earcut.Options {}) { i =>
         (100.0 + (if i == 1 || i == 2 { 1e-9 } else { 0.0 }), 50.0 + (if i > 1 { 1e-9 } else { 0.0 }))
     }?
     assert tiny.len() == 2 * 3
 }
 
 test "a cutter takes them any other way too, and keeps the triangles" {
-    let cutter = bleeding_earcut.Cutter.new()
+    let cutter = blood_earcut.Cutter.new()
     let xs: Vec<f64> = [0.0, 1.0, 2.0]
-    cutter.triangulate_with(3, [], bleeding_earcut.Options {}) { i => (xs[i], xs[i] * xs[i]) }?
-    let same = bleeding_earcut.triangulate([at(0.0, 0.0), at(1.0, 1.0), at(2.0, 4.0)])?
+    cutter.triangulate_with(3, [], blood_earcut.Options {}) { i => (xs[i], xs[i] * xs[i]) }?
+    let same = blood_earcut.triangulate([at(0.0, 0.0), at(1.0, 1.0), at(2.0, 4.0)])?
     assert cutter.triangles() == same
 }
 
 test "refining ends, however big or small the numbers are" {
     for size in [1.0f64, 1e-149, 1e-60, 1e60, 1e77, 1e100, 1e149] {
         for count in [5u64, 6, 8, 12, 300] {
-            let triangles = bleeding_earcut.triangulate_with(count, [], bleeding_earcut.Options { refine: true }) { i =>
+            let triangles = blood_earcut.triangulate_with(count, [], blood_earcut.Options { refine: true }) { i =>
                 let angle = i.to_f64() / count.to_f64() * 6.283185307179586
                 (std.f64.cos(angle) * size, std.f64.sin(angle) * size)
             }?
@@ -168,7 +168,7 @@ test "refining works from 1e-70 to 1e70" {
     let kite = [(0.0f64, 0.0f64), (4.0, -1.0), (8.0, 0.0), (4.0, 1.0)]
     for size in [1e-70f64, 1.0, 1e69] {
         for turn in 0..2u64 {
-            let triangles = bleeding_earcut.triangulate_with(4, [], bleeding_earcut.Options { refine: true }) { i =>
+            let triangles = blood_earcut.triangulate_with(4, [], blood_earcut.Options { refine: true }) { i =>
                 let (x, y) = kite[(i + turn) % 4]
                 (x * size, y * size)
             }?
@@ -184,7 +184,7 @@ test "refining works from 1e-70 to 1e70" {
 }
 
 test "deviation is zero for a clean cut, and not for a bow tie" {
-    let cutter = bleeding_earcut.Cutter.new()
+    let cutter = blood_earcut.Cutter.new()
     let _ = cutter.triangulate(frame(), [4])?
     assert cutter.deviation() == 0.0
     let _ = cutter.triangulate([at(0.0, 0.0), at(4.0, 3.0), at(4.0, 0.0), at(0.0, 2.0)])?
@@ -194,14 +194,14 @@ test "deviation is zero for a clean cut, and not for a bow tie" {
 test "a wall is cut on the side it faces" {
     // However big or small it is.
     for size in [1e-20f32, 1.0, 1e20, 1e38] {
-        assert bleeding_earcut.facing([math.Vec3.ZERO, math.Vec3.new(size, 0.0, 0.0), math.Vec3.new(0.0, size, 0.0)]) == math.Vec3.Z
+        assert blood_earcut.facing([math.Vec3.ZERO, math.Vec3.new(size, 0.0, 0.0), math.Vec3.new(0.0, size, 0.0)]) == math.Vec3.Z
     }
-    assert bleeding_earcut.facing([math.Vec3.ZERO, math.Vec3.X, math.Vec3.X.scale(2.0)]) == math.Vec3.ZERO
-    assert bleeding_earcut.facing([math.Vec3.ZERO, math.Vec3.new(0.0, 3.0, 0.0), math.Vec3.new(0.0, 0.0, 3.0)]) == math.Vec3.X
+    assert blood_earcut.facing([math.Vec3.ZERO, math.Vec3.X, math.Vec3.X.scale(2.0)]) == math.Vec3.ZERO
+    assert blood_earcut.facing([math.Vec3.ZERO, math.Vec3.new(0.0, 3.0, 0.0), math.Vec3.new(0.0, 0.0, 3.0)]) == math.Vec3.X
     // Looking along +y, the outline runs counterclockwise, so it faces the one who looks: -y.
     let wall = [math.Vec3.new(p.x, 7.0, p.y) for p in frame()]
-    assert bleeding_earcut.facing(wall[0..4]) == math.Vec3.new(0.0, -1.0, 0.0)
-    let triangles = bleeding_earcut.triangulate_3d(wall, [4])?
+    assert blood_earcut.facing(wall[0..4]) == math.Vec3.new(0.0, -1.0, 0.0)
+    let triangles = blood_earcut.triangulate_3d(wall, [4])?
     assert triangles.len() == 8 * 3
     let total = math.Vec3.ZERO
     for i in 0..8u64 {
@@ -213,11 +213,11 @@ test "a wall is cut on the side it faces" {
     assert total == math.Vec3.new(0.0, -24.0, 0.0)
     // Mapbox's way, looking from above, sees a line.
     let from_above = [math.Vec2.new(p.x, p.y) for p in wall]
-    assert bleeding_earcut.triangulate(from_above, [4])?.is_empty()
+    assert blood_earcut.triangulate(from_above, [4])?.is_empty()
 }
 
 // Six times the volume inside a closed mesh, or below zero if it's inside out.
-priv fn volume(mesh: bleeding_earcut.Mesh) -> f32 {
+priv fn volume(mesh: blood_earcut.Mesh) -> f32 {
     let sum: f32 = 0.0
     for i in 0..mesh.indices.len() / 3 {
         let (a, b, c) = (mesh.positions[mesh.indices[i * 3].to_u64()], mesh.positions[mesh.indices[i * 3 + 1].to_u64()], mesh.positions[mesh.indices[i * 3 + 2].to_u64()])
@@ -231,33 +231,33 @@ test "extrude makes a solid that faces outward, either way up" {
     let upside_down = [floor[if i < 4 { 3 - i } else { i }] for i in 0..8u64]
     for outline in [floor.clone(), upside_down] {
         for height in [2.0f32, -2.0] {
-            let mesh = bleeding_earcut.extrude(outline, [4], math.Vec3.new(0.0, 0.0, height))?
+            let mesh = blood_earcut.extrude(outline, [4], math.Vec3.new(0.0, 0.0, height))?
             assert mesh.positions.len() == 16
             // Both ends, and two triangles for each of the eight walls.
             assert mesh.indices.len() == (8 * 2 + 8 * 2) * 3
             assert volume(mesh) == 6.0 * 24.0
         }
     }
-    let flat = bleeding_earcut.extrude(floor, [4], math.Vec3.X)?
+    let flat = blood_earcut.extrude(floor, [4], math.Vec3.X)?
     assert flat.positions.is_empty() && flat.indices.is_empty()
     // Tilted, where rounding leaves a little even though it stays in the plane.
     let (u, n) = (math.Vec3.new(0.6, 0.1, 0.37), math.Vec3.new(-0.2, 0.9, 0.13))
     let tilted = [math.Vec3.ZERO, u, u.add(n), n]
-    assert bleeding_earcut.extrude(tilted, [], u)?.indices.is_empty()
-    assert bleeding_earcut.extrude(tilted, [], bleeding_earcut.facing(tilted).scale(0.001))?.indices.len() == 12 * 3
+    assert blood_earcut.extrude(tilted, [], u)?.indices.is_empty()
+    assert blood_earcut.extrude(tilted, [], blood_earcut.facing(tilted).scale(0.001))?.indices.len() == 12 * 3
 }
 
 test "extrude refuses to go nowhere or too far" {
     let floor = [math.Vec3.new(p.x, p.y, 3e38) for p in frame()]
     for by in [std.f32.NAN, std.f32.INFINITY, 3e38] {
-        let solid = try bleeding_earcut.extrude(floor, [4], math.Vec3.new(0.0, 0.0, by))
-        assert solid.err() == .Some(bleeding_earcut.Error.TooFar)
+        let solid = try blood_earcut.extrude(floor, [4], math.Vec3.new(0.0, 0.0, by))
+        assert solid.err() == .Some(blood_earcut.Error.TooFar)
     }
 }
 
 @budget(max_heap_allocs: 0)
-priv fn cut_again(mut cutter: bleeding_earcut.Cutter, points: [math.Vec2], wall: [math.Vec3], holes: [u32]) -> bool {
-    let every = bleeding_earcut.Options { refine: true, conforming: true }
+priv fn cut_again(mut cutter: blood_earcut.Cutter, points: [math.Vec2], wall: [math.Vec3], holes: [u32]) -> bool {
+    let every = blood_earcut.Options { refine: true, conforming: true }
     let flat = try cutter.triangulate(points, holes)
     let ok = flat is .Ok(t) && t.len() == 24
     let refined = try cutter.triangulate(points, holes, every)
@@ -271,8 +271,8 @@ test "a cutter doesn't allocate when it cuts the same polygon again" {
     let points = frame()
     let wall = [math.Vec3.new(p.x, 7.0, p.y) for p in points]
     let holes: Vec<u32> = [4]
-    let cutter = bleeding_earcut.Cutter.new()
-    let every = bleeding_earcut.Options { refine: true, conforming: true }
+    let cutter = blood_earcut.Cutter.new()
+    let every = blood_earcut.Options { refine: true, conforming: true }
     let _ = cutter.triangulate(points, holes, every)?
     let _ = cutter.triangulate_3d(wall, holes, every)?
     assert cut_again(mut cutter, points, wall, holes)

@@ -22,7 +22,7 @@ SOFTWARE.
 
 ---
 
-The way that bleeding-earcut joins holes, cuts ears and swaps edges is ported from earcut,
+The way that blood-earcut joins holes, cuts ears and swaps edges is ported from earcut,
 https://github.com/mapbox/earcut, which has this license:
 
 ISC License

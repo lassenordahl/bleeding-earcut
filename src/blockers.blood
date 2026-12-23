@@ -2,7 +2,7 @@
 ///
 /// Only a dent in the outline can poke into an ear, so nothing else is in here. Corners that follow
 /// each other are near each other, so runs of them make good boxes without any sorting.
-namespace bleeding_earcut
+namespace blood_earcut
 
 // Corners are looked at in fours, all four at once. One that's gone is NaN, because NaN is never
 // inside anything.

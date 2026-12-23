@@ -1,5 +1,5 @@
 /// What happens to the polygons, one step at a time: which holes get joined, which ears get cut, and
-/// which edges get swapped. Everything comes from bleeding-earcut's own triangles.
+/// which edges get swapped. Everything comes from blood-earcut's own triangles.
 namespace viewer
 
 priv const NONE: u32 = std.u32.MAX
@@ -22,13 +22,13 @@ pub struct Plan {
     priv swaps: Vec<Swap> = []
 }
 
-pub fn Plan.new(shapes: Vec<Shape>) -> Plan fails { bleeding_earcut.Error } {
+pub fn Plan.new(shapes: Vec<Shape>) -> Plan fails { blood_earcut.Error } {
     let plan = Plan {}
     for s in 0..shapes.len() {
-        let polygon = bleeding_earcut.flatten(shapes[s].rings)
+        let polygon = blood_earcut.flatten(shapes[s].rings)
         let first = plan.points.len().to_u32()
         let from = plan.triangles.len()
-        for corner in bleeding_earcut.triangulate(polygon.points, polygon.holes)? { plan.triangles.push(first + corner) }
+        for corner in blood_earcut.triangulate(polygon.points, polygon.holes)? { plan.triangles.push(first + corner) }
         for _ in from / 3..plan.triangles.len() / 3 { plan.shape.push(s) }
         for p in polygon.points { plan.points.push(p) }
         push_slits(mut plan.slits, shapes[s])

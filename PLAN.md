@@ -1,9 +1,9 @@
 # Plan
 
-0.1.0 has everything Mapbox's earcut has, with the same triangles, plus 3D, solids and cuts without
+0.2.0 has everything Mapbox's earcut has, with the same triangles, plus 3D, solids and cuts without
 cracks. It comes with benchmarks, docs and a site that shows each step.
 
-## Next, without breaking 0.1
+## Next, without breaking 0.2
 
 - Try it with coding agents: give them a few small tasks with and without the README, check the
   results with hidden tests, and fix whatever they get wrong.

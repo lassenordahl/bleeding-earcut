@@ -17,28 +17,28 @@ priv fn draw(points: [math.Vec2], triangles: [u32]) needs { std.test.Asserts } {
 
 test "the examples for flat polygons" {
     let (shore, island) = (box_at(0.0, 0.0, 9.0), box_at(2.0, 2.0, 3.0))
-    let lake = bleeding_earcut.flatten([shore, island])
-    let triangles = bleeding_earcut.triangulate(lake.points, lake.holes)?
+    let lake = blood_earcut.flatten([shore, island])
+    let triangles = blood_earcut.triangulate(lake.points, lake.holes)?
     assert triangles.len() == 8 * 3
     let shapes: Vec<Flat> = [Flat { points: lake.points.clone(), holes: lake.holes.clone() }]
     {
         let (points, holes) = (lake.points.clone(), lake.holes.clone())
-        let triangles = bleeding_earcut.triangulate(points, holes, bleeding_earcut.Options { refine: true })?
+        let triangles = blood_earcut.triangulate(points, holes, blood_earcut.Options { refine: true })?
         assert triangles.len() == 8 * 3
-        let triangles = bleeding_earcut.triangulate(points, [4])?
+        let triangles = blood_earcut.triangulate(points, [4])?
         assert triangles.len() == 8 * 3
     }
-    let cutter = bleeding_earcut.Cutter.new()
+    let cutter = blood_earcut.Cutter.new()
     for shape in shapes {
         let triangles = cutter.triangulate(shape.points, shape.holes)?
         draw(shape.points, triangles)
     }
     let cities = [City { longitude: 10.7, latitude: 59.9 }, City { longitude: 5.3, latitude: 60.4 }, City { longitude: 10.4, latitude: 63.4 }]
-    let triangles = bleeding_earcut.triangulate_with(cities.len(), [], bleeding_earcut.Options {}) { i =>
+    let triangles = blood_earcut.triangulate_with(cities.len(), [], blood_earcut.Options {}) { i =>
         (cities[i].longitude, cities[i].latitude)
     }?
     assert triangles.len() == 3
-    cutter.triangulate_with(cities.len(), [], bleeding_earcut.Options {}) { i =>
+    cutter.triangulate_with(cities.len(), [], blood_earcut.Options {}) { i =>
         (cities[i].longitude, cities[i].latitude)
     }?
     let count = cutter.triangles().len() / 3
@@ -47,19 +47,19 @@ test "the examples for flat polygons" {
 
 test "the examples for 3D" {
     let roof = [math.Vec3.new(p.x, p.y, 3.0) for p in box_at(0.0, 0.0, 9.0)]
-    let up = bleeding_earcut.facing(roof)
+    let up = blood_earcut.facing(roof)
     assert up == math.Vec3.Z
 
     let wall = roof.clone()
     for p in box_at(1.0, 1.0, 2.0) { wall.push(math.Vec3.new(p.x, p.y, 3.0)) }
     for p in box_at(5.0, 5.0, 2.0) { wall.push(math.Vec3.new(p.x, p.y, 3.0)) }
     let (window_start, door_start) = (4u32, 8u32)
-    let triangles = bleeding_earcut.triangulate_3d(wall, [window_start, door_start])?
+    let triangles = blood_earcut.triangulate_3d(wall, [window_start, door_start])?
     assert triangles.len() == 14 * 3
 
     let footprint = [wall[i] for i in 0..8]
     let courtyard_start: u32 = 4
-    let tower = bleeding_earcut.extrude(footprint, [courtyard_start], math.Vec3.new(0.0, 0.0, 30.0))?
+    let tower = blood_earcut.extrude(footprint, [courtyard_start], math.Vec3.new(0.0, 0.0, 30.0))?
     let bvh = bloodvh.Bvh.build(tower.positions, tower.indices)?
     assert bvh.bounds().max == math.Vec3.new(9.0, 9.0, 33.0)
 }

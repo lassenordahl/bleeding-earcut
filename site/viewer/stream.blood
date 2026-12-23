@@ -14,7 +14,7 @@ pub struct Stream {
     priv sheets: Vec<Sheet> = []
     // The cells that made it into this frame.
     priv cells: Vec<Drifter> = []
-    priv cutter: bleeding_earcut.Cutter = bleeding_earcut.Cutter.new()
+    priv cutter: blood_earcut.Cutter = blood_earcut.Cutter.new()
     priv time: f32 = 0.0
     priv touch: Option<math.Vec2> = .None
 }

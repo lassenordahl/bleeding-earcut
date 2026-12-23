@@ -5,7 +5,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 mkdir -p bench/bin
-blood build size.query --emit cdylib --target wasm32-unknown-unknown --release --opt=s -o bench/bin/size-bleeding-earcut.wasm
+blood build size.query --emit cdylib --target wasm32-unknown-unknown --release --opt=s -o bench/bin/size-blood-earcut.wasm
 (cd bench/size/rust && cargo build --release --quiet --target wasm32-unknown-unknown)
 cp bench/size/rust/target/wasm32-unknown-unknown/release/size.wasm bench/bin/size-rust.wasm
 (cd bench/js && npm ci --silent)

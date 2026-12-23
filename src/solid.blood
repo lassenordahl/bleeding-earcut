@@ -1,5 +1,5 @@
 /// Polygons in 3D: finding the plane they're in, and turning them into solid shapes.
-namespace bleeding_earcut
+namespace blood_earcut
 
 /// A surface made of triangles: `indices` has three numbers for each triangle, and each is the number of a
 /// position. That's what `bloodvh.Bvh.build` and most renderers take.
@@ -12,7 +12,7 @@ pub struct Mesh {
 /// Leave the holes out. An outline without any area gives zero.
 ///
 /// ```blood
-/// let up = bleeding_earcut.facing(roof)
+/// let up = blood_earcut.facing(roof)
 /// ```
 pub fn facing(outline: [math.Vec3]) -> math.Vec3 {
     let (x, y, z) = normal_of(outline)
@@ -29,7 +29,7 @@ pub fn facing(outline: [math.Vec3]) -> math.Vec3 {
 /// outline without any area gives no triangles.
 ///
 /// ```blood
-/// let triangles = bleeding_earcut.triangulate_3d(wall, [window_start, door_start])?
+/// let triangles = blood_earcut.triangulate_3d(wall, [window_start, door_start])?
 /// ```
 pub fn triangulate_3d(points: [math.Vec3], holes: [u32] = NO_HOLES, options: Options = Options {}) -> Vec<u32> fails { Error } {
     let c = Cutter {}
@@ -37,7 +37,7 @@ pub fn triangulate_3d(points: [math.Vec3], holes: [u32] = NO_HOLES, options: Opt
     std.mem.take(mut c.out)
 }
 
-/// `bleeding_earcut.triangulate_3d`, reusing this cutter's memory. The triangles are only good until its
+/// `blood_earcut.triangulate_3d`, reusing this cutter's memory. The triangles are only good until its
 /// next cut.
 pub fn Cutter.triangulate_3d(mut c: Cutter, points: [math.Vec3], holes: [u32] = NO_HOLES, options: Options = Options {}) -> [u32] fails { Error } {
     let end = if holes.is_empty() { points.len() } else { std.num.min(holes[0].to_u64(), points.len()) }
@@ -76,7 +76,7 @@ pub fn Cutter.triangulate_3d(mut c: Cutter, points: [math.Vec3], holes: [u32] = 
 /// empty.
 ///
 /// ```blood
-/// let tower = bleeding_earcut.extrude(footprint, [courtyard_start], math.Vec3.new(0.0, 0.0, 30.0))?
+/// let tower = blood_earcut.extrude(footprint, [courtyard_start], math.Vec3.new(0.0, 0.0, 30.0))?
 /// let bvh = bloodvh.Bvh.build(tower.positions, tower.indices)?
 /// ```
 pub fn extrude(points: [math.Vec3], holes: [u32], by: math.Vec3) -> Mesh fails { Error } {
@@ -84,7 +84,7 @@ pub fn extrude(points: [math.Vec3], holes: [u32], by: math.Vec3) -> Mesh fails {
     c.extrude(points, holes, by)?
 }
 
-/// `bleeding_earcut.extrude`, reusing this cutter's memory for everything but the mesh.
+/// `blood_earcut.extrude`, reusing this cutter's memory for everything but the mesh.
 pub fn Cutter.extrude(mut c: Cutter, points: [math.Vec3], holes: [u32], by: math.Vec3) -> Mesh fails { Error } {
     // Every point has to be used, because the walls use every point too.
     let _ = c.triangulate_3d(points, holes, Options { conforming: true })?

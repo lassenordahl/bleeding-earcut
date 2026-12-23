@@ -2,5 +2,5 @@ Package {
     name: "bench"
     src: "."
     entry: "bench.main"
-    deps: [Dep { name: "bleeding_earcut" }, Dep { name: "math", source: .Blood }]
+    deps: [Dep { name: "blood_earcut" }, Dep { name: "math", source: .Blood }]
 }

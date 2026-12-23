@@ -2,6 +2,6 @@
 Package {
     name: "shapes"
     src: "."
-    deps: [Dep { name: "bleeding_earcut", caps: [] }, Dep { name: "math", source: .Blood, caps: [] }, Dep { name: "bloodvh", source: .Git { url: "https://github.com/lassenordahl/bloodvh.git", tag: "v0.1.0" } }]
+    deps: [Dep { name: "blood_earcut", caps: [] }, Dep { name: "math", source: .Blood, caps: [] }, Dep { name: "bloodvh", source: .Git { url: "https://github.com/lassenordahl/bloodvh.git", tag: "v0.1.0" } }]
     caps: []
 }

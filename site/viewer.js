@@ -5,15 +5,7 @@ const still = matchMedia("(prefers-reduced-motion: reduce)");
 const send = (canvas, message, move) => worker.postMessage({ id: canvases.indexOf(canvas), ...message }, move);
 
 const sizes = new ResizeObserver((entries) => {
-  for (const { target } of entries) {
-    const canvas = target.matches("canvas") ? target : target.parentElement.querySelector("canvas");
-    const box = canvas.getBoundingClientRect();
-    const message = { size: [Math.round(box.width), Math.round(box.height)] };
-    // The arteries on the front page grow around its words.
-    const words = canvas.parentElement.querySelector("header")?.getBoundingClientRect();
-    if (words) message.words = [words.left - box.left, words.top - box.top, words.right - box.left, words.bottom - box.top];
-    send(canvas, message);
-  }
+  for (const { target, contentRect: box } of entries) send(target, { size: [Math.round(box.width), Math.round(box.height)] });
 });
 const seen = new IntersectionObserver((entries) => {
   for (const { target, isIntersecting } of entries) send(target, { visible: isIntersecting });
@@ -24,8 +16,6 @@ for (const canvas of canvases) {
   const picture = canvas.transferControlToOffscreen();
   send(canvas, { start: { canvas: picture, kind, file, what: Number(what), show: Number(show), still: still.matches } }, [picture]);
   sizes.observe(canvas);
-  const header = canvas.parentElement.querySelector("header");
-  if (header) sizes.observe(header);
   seen.observe(canvas);
 
   canvas.addEventListener("pointermove", (event) => {

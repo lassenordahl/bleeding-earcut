@@ -1,33 +1,33 @@
 /// The code on the front page of the site, which copies it from here.
 namespace shapes
 
-// An artery with cells in it, cut again for every frame.
+// Arteries and the gaps between them, cut again for every frame.
 pub fn frame(
-    mut cutter: bleeding_earcut.Cutter,
+    mut cutter: blood_earcut.Cutter,
     wall: [math.Vec2],
-    cells: [Vec<math.Vec2>],
-) -> Vec<u32> fails { bleeding_earcut.Error } {
+    gaps: [Vec<math.Vec2>],
+) -> Vec<u32> fails { blood_earcut.Error } {
     let points = wall.to_vec()
     let holes: Vec<u32> = []
-    for cell in cells {
+    for gap in gaps {
         holes.push(points.len().to_u32())
-        for p in cell { points.push(p) }
+        for p in gap { points.push(p) }
     }
 
     // `refine` avoids thin triangles.
-    let options = bleeding_earcut.Options { refine: true }
+    let options = blood_earcut.Options { refine: true }
     cutter.triangulate(points, holes, options)?.to_vec()
 }
 
 // Many polygons as one mesh. Each is an outline, then its holes.
 pub fn map(
     polygons: [Vec<Vec<math.Vec2>>],
-) -> (Vec<math.Vec2>, Vec<u32>) fails { bleeding_earcut.Error } {
+) -> (Vec<math.Vec2>, Vec<u32>) fails { blood_earcut.Error } {
     let points: Vec<math.Vec2> = []
     let triangles: Vec<u32> = []
     for rings in polygons {
-        let flat = bleeding_earcut.flatten(rings)
-        let cut = bleeding_earcut.triangulate(flat.points, flat.holes)?
+        let flat = blood_earcut.flatten(rings)
+        let cut = blood_earcut.triangulate(flat.points, flat.holes)?
 
         // Each number in `cut` is the number of a point.
         let start = points.len().to_u32()
@@ -41,12 +41,12 @@ pub fn map(
 pub fn city(
     footprints: [Vec<math.Vec3>],
     heights: [f32],
-) -> bloodvh.Bvh fails { bleeding_earcut.Error, bloodvh.Error } {
+) -> bloodvh.Bvh fails { blood_earcut.Error, bloodvh.Error } {
     let positions: Vec<math.Vec3> = []
     let indices: Vec<u32> = []
     for i in 0..footprints.len() {
         let up = math.Vec3.new(0.0, 0.0, heights[i])
-        let building = bleeding_earcut.extrude(footprints[i], [], up)?
+        let building = blood_earcut.extrude(footprints[i], [], up)?
         let start = positions.len().to_u32()
         for corner in building.indices { indices.push(start + corner) }
         for p in building.positions { positions.push(p) }
@@ -59,14 +59,14 @@ pub fn wall(
     corners: [math.Vec3],
     window: [math.Vec3],
     thickness: f32,
-) -> bleeding_earcut.Mesh fails { bleeding_earcut.Error } {
+) -> blood_earcut.Mesh fails { blood_earcut.Error } {
     let points = corners.to_vec()
     let start = points.len().to_u32()
     for corner in window { points.push(corner) }
 
     // The way it faces is the way to make it thicker.
-    let by = bleeding_earcut.facing(corners).scale(thickness)
-    bleeding_earcut.extrude(points, [start], by)?
+    let by = blood_earcut.facing(corners).scale(thickness)
+    blood_earcut.extrude(points, [start], by)?
 }
 
 priv fn square(x: f32, y: f32, size: f32) -> Vec<math.Vec2> {
@@ -74,7 +74,7 @@ priv fn square(x: f32, y: f32, size: f32) -> Vec<math.Vec2> {
 }
 
 test "the front page's code does what it says" {
-    let cutter = bleeding_earcut.Cutter.new()
+    let cutter = blood_earcut.Cutter.new()
     for i in 0..9 {
         let cells = [square(1.0 + i.to_f32() * 0.1, 1.0, 2.0), square(5.0, 5.0, 2.0)]
         assert frame(mut cutter, square(0.0, 0.0, 9.0), cells)?.len() == 14 * 3

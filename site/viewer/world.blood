@@ -19,7 +19,7 @@ pub struct World {
     priv points: Vec<math.Vec2> = []
     priv triangles: Vec<u32> = []
     priv lands: Vec<Land> = []
-    priv cutter: bleeding_earcut.Cutter = bleeding_earcut.Cutter.new()
+    priv cutter: blood_earcut.Cutter = blood_earcut.Cutter.new()
     priv look: Look = Look { at: math.Vec2 { x: 0.0, y: 0.0 }, zoom: 0.01 }
     // Where the camera is going, and which of `PLACES` that is, if it's one of them.
     priv goal: Look = Look { at: math.Vec2 { x: 0.0, y: 0.0 }, zoom: 0.01 }
@@ -167,7 +167,7 @@ pub fn world_cut(view: u64) {
     }
 }
 
-priv fn cut_plain(mut cutter: bleeding_earcut.Cutter, s: Sheet) -> Vec<u32> fails { bleeding_earcut.Error } {
+priv fn cut_plain(mut cutter: blood_earcut.Cutter, s: Sheet) -> Vec<u32> fails { blood_earcut.Error } {
     cutter.triangulate(s.points, s.holes)?.to_vec()
 }
 

@@ -14,23 +14,24 @@ const style = `<style>${font(400, "Regular")}${font(700, "Bold")}
   * { margin: 0; } body { background: #000; color: #fff; font: 26px/1.4 OpenMono; }
   canvas { display: block; image-rendering: pixelated; } svg { display: block; }</style>`;
 
-// Paints one moment of the front page's arteries, which leave room for whatever is in the header.
-async function paint(page, { width, height, time }) {
-  await page.evaluate(async ({ wasm, width, height, time }) => {
-    const bytes = Uint8Array.from(atob(wasm), (c) => c.charCodeAt(0));
-    const blood = (await WebAssembly.instantiate(bytes, {})).instance.exports;
+// Paints Lower Manhattan, as the front page starts.
+async function paint(page, width, height) {
+  await page.evaluate(async ({ wasm, file, width, height }) => {
+    const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+    const blood = (await WebAssembly.instantiate(bytes(wasm), {})).instance.exports;
     blood.__wasm_call_ctors?.();
-    const view = blood.network_new();
-    const words = document.querySelector("header")?.getBoundingClientRect();
-    if (words) blood.network_words(view, words.left, words.top, words.right, words.bottom);
-    blood.network_resize(view, width, height, 2);
-    blood.network_move(view, time);
-    blood.network_cut(view);
+    const city = bytes(file), at = blood.blood_alloc(city.length, 16) >>> 0;
+    new Uint8Array(blood.memory.buffer).set(city, at);
+    const view = blood.city_new(at, city.length);
+    blood.city_cut(view);
+    blood.city_settle(view);
+    blood.city_resize(view, width, height, 2);
+    blood.city_move(view, 4);
     const size = width * height * 4, out = blood.blood_alloc(size, 16) >>> 0;
-    blood.network_paint(view, out, size);
+    blood.city_paint(view, out, size);
     const canvas = Object.assign(document.querySelector("canvas"), { width, height });
     canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(blood.memory.buffer.slice(out, out + size)), width, height), 0, 0);
-  }, { wasm: base64(`dist/${version}/viewer.wasm`), width, height, time });
+  }, { wasm: base64(`dist/${version}/viewer.wasm`), file: base64("data/manhattan.bin"), width, height });
 }
 
 const browser = await chromium.launch();
@@ -38,13 +39,13 @@ const shoot = async (name, width, height, html, scene, transparent = false) => {
   const page = await browser.newPage({ viewport: { width, height } });
   await page.setContent(style + html);
   await page.evaluate(() => document.fonts.ready);
-  if (scene) await paint(page, { width, height, ...scene });
+  if (scene) await paint(page, ...scene);
   await page.screenshot({ path: fileURLToPath(new URL(name, import.meta.url)), omitBackground: transparent });
   await page.close();
 };
-await shoot("card.png", 1200, 470, "<canvas></canvas>", { time: 4 });
-await shoot("link.png", 1200, 630, `<canvas></canvas><header style="position:absolute;left:64px;top:56px">
-  <b style="font-size:72px;line-height:1">bleeding-earcut</b><p style="margin-top:20px">Polygon triangulation in Blood</p></header>`, { time: 4 });
+await shoot("card.png", 1200, 470, "<canvas></canvas>", [1200, 470]);
+await shoot("link.png", 1200, 630, `<header style="box-sizing:border-box;height:140px;padding:0 56px;display:flex;justify-content:space-between;align-items:center">
+  <b style="font-size:64px;line-height:1">blood-earcut</b><span style="text-align:right">Polygon triangulation<br>in Blood</span></header><canvas></canvas>`, [1200, 490]);
 
 // An artery that runs around a triangle, and on from its corners.
 const icon = (size) => `<svg width="${size}" height="${size}" viewBox="0 0 32 32" fill="none" stroke="#ff4258" stroke-linecap="round" stroke-linejoin="round">

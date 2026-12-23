@@ -6,7 +6,7 @@ priv struct Run { library: str, what: str, ms: f64, triangles: u64, checksum: u6
 
 // One bar per library. The slowest is full width, and the others are to scale.
 priv fn bars(results: str, what: str) -> str fails { Problem } {
-    let names = ["bleeding-earcut", "earcut (Rust)", "earcut (JS)"]
+    let names = ["blood-earcut", "earcut (Rust)", "earcut (JS)"]
     let times: Vec<f64> = [0.0f64, 0.0, 0.0]
     for line in results.lines() {
         if line.is_empty() { continue }

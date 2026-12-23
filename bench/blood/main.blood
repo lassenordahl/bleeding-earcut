@@ -1,4 +1,4 @@
-/// Times bleeding-earcut on the files `bench/data.mjs` writes. Run it from the repository's root.
+/// Times blood-earcut on the files `bench/data.mjs` writes. Run it from the repository's root.
 namespace bench
 
 // `standing` has the same points as a wall. Points that need all of f64 are in
@@ -36,17 +36,17 @@ priv fn read(name: str) -> Shapes needs { std.sys.Fs } fails { std.sys.IoError }
 }
 
 // Cuts every shape and hands over its triangles.
-priv fn cut_all(mut cutter: bleeding_earcut.Cutter, set: Shapes, what: str, use: |[u32]| -> ()) fails { bleeding_earcut.Error } {
+priv fn cut_all(mut cutter: blood_earcut.Cutter, set: Shapes, what: str, use: |[u32]| -> ()) fails { blood_earcut.Error } {
     if what == "standing" {
         for shape in set.shapes { use(cutter.triangulate_3d(set.standing[shape.from..shape.to], shape.holes)?) }
     } else {
-        let options = bleeding_earcut.Options { refine: what == "refine" }
+        let options = blood_earcut.Options { refine: what == "refine" }
         for shape in set.shapes { use(cutter.triangulate(set.points[shape.from..shape.to], shape.holes, options)?) }
     }
 }
 
-priv fn time(what: str, set: Shapes) needs { std.sys.Host } fails { std.sys.IoError, bleeding_earcut.Error } {
-    let cutter = bleeding_earcut.Cutter.new()
+priv fn time(what: str, set: Shapes) needs { std.sys.Host } fails { std.sys.IoError, blood_earcut.Error } {
+    let cutter = blood_earcut.Cutter.new()
     // Changes if any number of any triangle does.
     let checksum: u64 = 0
     cut_all(mut cutter, set, what) { triangles =>
@@ -61,18 +61,18 @@ priv fn time(what: str, set: Shapes) needs { std.sys.Host } fails { std.sys.IoEr
         best = std.num.min(best, t.elapsed_ns())
     }
     let ms = (best / 10000).to_f64() / 100.0
-    std.sys.Stdio.write_out("{\"library\":\"bleeding-earcut\",\"what\":\"$what\",\"ms\":$ms,\"triangles\":$count,\"checksum\":$checksum}\n")?
+    std.sys.Stdio.write_out("{\"library\":\"blood-earcut\",\"what\":\"$what\",\"ms\":$ms,\"triangles\":$count,\"checksum\":$checksum}\n")?
 }
 
 // Writes every triangle, for `bench/js/same.mjs` to compare with earcut's.
-priv fn save(what: str, set: Shapes) needs { std.sys.Host } fails { std.sys.IoError, bleeding_earcut.Error } {
-    let cutter = bleeding_earcut.Cutter.new()
+priv fn save(what: str, set: Shapes) needs { std.sys.Host } fails { std.sys.IoError, blood_earcut.Error } {
+    let cutter = blood_earcut.Cutter.new()
     let out = std.bytes.Bytes.new()
     for shape in set.shapes {
         if set.precise.is_empty() {
             let _ = cutter.triangulate(set.points[shape.from..shape.to], shape.holes)?
         } else {
-            cutter.triangulate_with(shape.to - shape.from, shape.holes, bleeding_earcut.Options {}) { i =>
+            cutter.triangulate_with(shape.to - shape.from, shape.holes, blood_earcut.Options {}) { i =>
                 (set.precise[(shape.from + i) * 2], set.precise[(shape.from + i) * 2 + 1])
             }?
         }
@@ -85,7 +85,7 @@ priv fn save(what: str, set: Shapes) needs { std.sys.Host } fails { std.sys.IoEr
 
 // With names of files in `bench/data`, only times those. With `save` in front, only saves the
 // triangles.
-pub fn main() needs { std.sys.Host } fails { std.sys.IoError, bleeding_earcut.Error } {
+pub fn main() needs { std.sys.Host } fails { std.sys.IoError, blood_earcut.Error } {
     let names = std.os.args()
     if names.is_empty() { names = ["map", "small", "lakes", "refine", "standing"] }
     for name in names {

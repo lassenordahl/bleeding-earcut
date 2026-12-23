@@ -3,14 +3,14 @@ import { canvases, worker } from "./viewer.js";
 
 const count = (n) => n.toLocaleString("en");
 const says = {
-  network: ({ points, parts, ms }) => `${count(points)} points and ${parts} holes, cut again for every frame in ${ms} ms.`,
+  network: ({ points, parts, ms }) => `${count(points)} points and ${parts} holes, cut in ${ms} ms.`,
   stream: ({ points, parts, triangles, ms }) => `${count(points)} points, ${parts} holes, ${count(triangles)} triangles, cut in ${ms} ms.`,
   world: ({ points, parts, triangles, ms }) => `${count(parts)} polygons, ${count(points)} points, ${count(triangles)} triangles, cut in ${ms} ms.`,
   city: ({ parts, triangles, ms, picked }) => `${count(parts)} buildings, ${count(triangles)} triangles, made in ${ms} ms.${picked ? ` The outlined one is ${picked} m tall.` : ""}`,
 };
 worker.onmessage = ({ data }) => {
   const canvas = canvases[data.id];
-  canvas.closest("main, section").querySelector(".stats").textContent = says[canvas.dataset.kind](data);
+  canvas.closest(".hero, .example").querySelector(".stats").textContent = says[canvas.dataset.kind](data);
 };
 
 const speed = document.querySelector(".speed");

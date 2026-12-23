@@ -57,7 +57,7 @@ pub fn city_cut(view: u64) {
         c.indices = []
         c.owner = []
         for i in 0..c.footprints.len() {
-            let made: Option<bleeding_earcut.Mesh> = try raise(c.footprints[i], c.heights[i].to_f32() * METERS)
+            let made: Option<blood_earcut.Mesh> = try raise(c.footprints[i], c.heights[i].to_f32() * METERS)
             let .Some(mesh) = made else { continue }
             let start = c.positions.len().to_u32()
             for p in mesh.positions { c.positions.push(p) }
@@ -67,9 +67,9 @@ pub fn city_cut(view: u64) {
     }
 }
 
-priv fn raise(s: Sheet, height: f32) -> bleeding_earcut.Mesh fails { bleeding_earcut.Error } {
+priv fn raise(s: Sheet, height: f32) -> blood_earcut.Mesh fails { blood_earcut.Error } {
     let ground = [math.Vec3.new(p.x * METERS, p.y * METERS, 0.0) for p in s.points]
-    bleeding_earcut.extrude(ground, s.holes, math.Vec3.new(0.0, 0.0, height))?
+    blood_earcut.extrude(ground, s.holes, math.Vec3.new(0.0, 0.0, height))?
 }
 
 /// Builds bloodvh's tree over the city, and works out its shadows. Once is enough.

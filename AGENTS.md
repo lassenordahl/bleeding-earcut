@@ -1,11 +1,11 @@
-# Working on bleeding-earcut
+# Working on blood-earcut
 
-The name is always lowercase: bleeding-earcut. In code, and as a package,
-it's `bleeding_earcut`: Blood won't install a name with a hyphen.
+The name is always lowercase: blood-earcut. In code, and as a package,
+it's `blood_earcut`: Blood won't install a name with a hyphen.
 
 | Where | What |
 |---|---|
-| `src/bleeding_earcut.blood` | The flat functions, `Cutter`, `Options` and `Error` |
+| `src/blood_earcut.blood` | The flat functions, `Cutter`, `Options` and `Error` |
 | `src/solid.blood` | 3D: `triangulate_3d`, `extrude`, `facing` |
 | `src/clip.blood` | Cutting ears, and what to do when there are none left |
 | `src/holes.blood` | Joining holes to the outline |
@@ -24,7 +24,7 @@ it's `bleeding_earcut`: Blood won't install a name with a hyphen.
 | `site/` | The website: `site/build.sh` writes `site/dist` |
 | `site/viewer` | The scenes. `network`, `stream`, `world` and `city` are the front page's, one file each. The rest are the docs' pictures: `shapes.blood` has their polygons, and `plan.blood` works out each step |
 | `site/data` | The world map and Lower Manhattan, packed by `site/data/pack.mjs`, which says where they're from |
-| `site/llms.txt` | What a coding agent reads to decide if bleeding-earcut fits. The build adds the install lines |
+| `site/llms.txt` | What a coding agent reads to decide if blood-earcut fits. The build adds the install lines |
 | `site/preview/render.mjs` | Redraws the link preview, the README's picture and the icons |
 
 - Run `blood test` as you go, then `blood check && blood lint` once at the end.
@@ -38,7 +38,7 @@ it's `bleeding_earcut`: Blood won't install a name with a hyphen.
   `site/build/docs.blood`; a new file with public items goes in `sources` in `site/build/main.blood`.
 - A test has to be able to catch a real bug: break the code on purpose and watch it fail.
 - A `Cutter` that cuts the same polygon again must not allocate.
-- 0.1.x only adds and fixes. A breaking change means 0.2.0.
+- 0.2.x only adds and fixes. A breaking change means 0.3.0.
 - To release: update `version` in `package.blood`, `CHANGELOG.md` and the README's install line,
   push, try that line in an empty project with the commit instead of the tag, and only then push a
-  tag such as `v0.1.1`.
+  tag such as `v0.2.1`.

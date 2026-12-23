@@ -1,6 +1,6 @@
 /// Swaps edges until the triangles are Delaunay: no point is inside the circle through another
 /// triangle's corners. That avoids slivers wherever it can.
-namespace bleeding_earcut
+namespace blood_earcut
 
 // An edge is numbered by where it starts in the list of triangles, so edge e goes from the corner at
 // e to the corner at `after(e)`.
