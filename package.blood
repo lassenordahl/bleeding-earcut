@@ -1,0 +1,9 @@
+/// A port of Mapbox's earcut: polygon triangulation (tessellation) by ear clipping. Supports holes, 3D
+/// polygons and extrusion. For maps, GeoJSON, meshes, font outlines, walls and solids.
+Package {
+    name: "blood_earcut"
+    version: "0.1.0"
+    src: "src"
+    deps: [Dep { name: "math", source: .Blood }]
+    caps: []
+}

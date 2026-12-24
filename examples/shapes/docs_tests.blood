@@ -1,0 +1,65 @@
+/// Every example in the `///` comments, so that they keep compiling. The site's build checks that
+/// each of their lines is in here.
+namespace shapes.docs
+
+@derive(Copy)
+priv struct City { longitude: f64, latitude: f64 }
+priv struct Flat { points: Vec<math.Vec2>, holes: Vec<u32> }
+
+priv fn box_at(x: f32, y: f32, size: f32) -> Vec<math.Vec2> {
+    [math.Vec2.new(x, y), math.Vec2.new(x + size, y), math.Vec2.new(x + size, y + size), math.Vec2.new(x, y + size)]
+}
+
+priv fn draw(points: [math.Vec2], triangles: [u32]) needs { std.test.Asserts } {
+    assert triangles.len() == 8 * 3
+    for p in triangles { assert p.to_u64() < points.len() }
+}
+
+test "the examples for flat polygons" {
+    let (shore, island) = (box_at(0.0, 0.0, 9.0), box_at(2.0, 2.0, 3.0))
+    let lake = blood_earcut.flatten([shore, island])
+    let triangles = blood_earcut.triangulate(lake.points, lake.holes)?
+    assert triangles.len() == 8 * 3
+    let shapes: Vec<Flat> = [Flat { points: lake.points.clone(), holes: lake.holes.clone() }]
+    {
+        let (points, holes) = (lake.points.clone(), lake.holes.clone())
+        let triangles = blood_earcut.triangulate(points, holes, blood_earcut.Options { refine: true })?
+        assert triangles.len() == 8 * 3
+        let triangles = blood_earcut.triangulate(points, [4])?
+        assert triangles.len() == 8 * 3
+    }
+    let cutter = blood_earcut.Cutter.new()
+    for shape in shapes {
+        let triangles = cutter.triangulate(shape.points, shape.holes)?
+        draw(shape.points, triangles)
+    }
+    let cities = [City { longitude: 10.7, latitude: 59.9 }, City { longitude: 5.3, latitude: 60.4 }, City { longitude: 10.4, latitude: 63.4 }]
+    let triangles = blood_earcut.triangulate_with(cities.len(), [], blood_earcut.Options {}) { i =>
+        (cities[i].longitude, cities[i].latitude)
+    }?
+    assert triangles.len() == 3
+    cutter.triangulate_with(cities.len(), [], blood_earcut.Options {}) { i =>
+        (cities[i].longitude, cities[i].latitude)
+    }?
+    let count = cutter.triangles().len() / 3
+    assert count == 1
+}
+
+test "the examples for 3D" {
+    let roof = [math.Vec3.new(p.x, p.y, 3.0) for p in box_at(0.0, 0.0, 9.0)]
+    let up = blood_earcut.facing(roof)
+    assert up == math.Vec3.Z
+
+    let wall = roof.clone()
+    for p in box_at(1.0, 1.0, 2.0) { wall.push(math.Vec3.new(p.x, p.y, 3.0)) }
+    for p in box_at(5.0, 5.0, 2.0) { wall.push(math.Vec3.new(p.x, p.y, 3.0)) }
+    let (window_start, door_start) = (4u32, 8u32)
+    let triangles = blood_earcut.triangulate_3d(wall, [window_start, door_start])?
+    assert triangles.len() == 14 * 3
+
+    let footprint = [wall[i] for i in 0..8]
+    let courtyard_start: u32 = 4
+    let tower = blood_earcut.extrude(footprint, [courtyard_start], math.Vec3.new(0.0, 0.0, 30.0))?
+    let bvh = bloodvh.Bvh.build(tower.positions, tower.indices)?
+    assert bvh.bounds().max == math.Vec3.new(9.0, 9.0, 33.0)
+}

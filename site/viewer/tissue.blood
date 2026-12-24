@@ -1,0 +1,296 @@
+/// Arteries as a flat shape. Each is a line with a width, and where lines meet, their walls grow into
+/// each other. The walls are then traced into the outlines and holes that blood-earcut takes.
+namespace viewer
+
+// A piece of an artery. `from` and `to` are how far the blood has come at either end.
+@derive(Copy)
+pub struct Vessel { priv id: u32, priv a: math.Vec2, priv b: math.Vec2, priv ra: f32, priv rb: f32, priv from: f32, priv to: f32 }
+
+// An artery near a point: how far its middle is, how wide it is there, and how far along.
+@derive(Copy)
+priv struct Near { id: u32, gap: f32, radius: f32, along: f32 }
+
+priv const NOTHING: Near = Near { id: 4294967295, gap: 1.0e9, radius: 0.0, along: 0.0 }
+// How many arteries can meet around one point.
+priv const MEET: u64 = 3
+
+// A polygon and its triangles.
+pub struct Sheet {
+    priv points: Vec<math.Vec2> = []
+    priv holes: Vec<u32> = []
+    priv triangles: Vec<u32> = []
+}
+
+pub struct Tissue {
+    // The walls are traced on a grid with its points this many pixels apart. It starts `MARGIN` of
+    // them outside the picture, so that its own edge is never seen.
+    priv step: f32 = 4.0
+    priv across: u64 = 0
+    priv down: u64 = 0
+    priv near: Vec<Near> = []
+    // How far outside the walls each point is, in pixels. Negative inside.
+    priv outside: Vec<f32> = []
+    priv light: Vec<f32> = []
+    // The next corner of the wall after each one, by which line of the grid it's on.
+    priv next: Vec<u32> = []
+    priv starts: Vec<u32> = []
+    // How far from each other walls start to merge.
+    priv blend: f32 = 14.0
+}
+
+priv const MARGIN: f32 = 4.0
+
+pub fn Tissue.new(width: u64, height: u64, step: f32, blend: f32, vessels: Vec<Vessel>) -> Tissue {
+    let across = (width.to_f32() / step).to_u64() + 10
+    let down = (height.to_f32() / step).to_u64() + 10
+    let count = across * down
+    let t = Tissue {
+        step
+        across
+        down
+        blend
+        near: [NOTHING for _ in 0..count * MEET]
+        outside: [0.0f32 for _ in 0..count]
+        light: [0.0f32 for _ in 0..count]
+        next: [NONE for _ in 0..count * 2]
+    }
+    for v in vessels { t.add(v) }
+    t
+}
+
+priv fn Tissue.point(t: Tissue, column: u64, row: u64) -> math.Vec2 { math.Vec2.new((column.to_f32() - MARGIN) * t.step, (row.to_f32() - MARGIN) * t.step) }
+
+// Tells every point of the grid near an artery about it.
+priv fn Tissue.add(mut t: Tissue, v: Vessel) {
+    let reach = v.ra.max(v.rb) * 0.6 + t.blend + t.step * 2.0
+    let far = v.ra.max(v.rb) + reach
+    let first_column = ((v.a.x.min(v.b.x) - far) / t.step + MARGIN).max(0.0).to_u64()
+    let first_row = ((v.a.y.min(v.b.y) - far) / t.step + MARGIN).max(0.0).to_u64()
+    let last_column = std.num.min(((v.a.x.max(v.b.x) + far) / t.step + MARGIN).max(0.0).to_u64() + 1, t.across)
+    let last_row = std.num.min(((v.a.y.max(v.b.y) + far) / t.step + MARGIN).max(0.0).to_u64() + 1, t.down)
+    let way = v.b.sub(v.a)
+    let long = way.dot(way).max(0.000001)
+    for row in first_row..last_row {
+        for column in first_column..last_column {
+            let p = t.point(column, row)
+            let part = (p.sub(v.a).dot(way) / long).max(0.0).min(1.0)
+            let found = Near {
+                id: v.id
+                gap: p.distance(v.a.add(way.scale(part)))
+                radius: mix(v.ra, v.rb, part)
+                along: mix(v.from, v.to, part)
+            }
+            if found.gap - found.radius < reach { t.note((row * t.across + column) * MEET, found) }
+        }
+    }
+}
+
+// Keeps the nearest few, each artery only once.
+priv fn Tissue.note(mut t: Tissue, first: u64, found: Near) {
+    let slot = first + MEET - 1
+    for i in first..first + MEET { if t.near[i].id == found.id { slot = i } }
+    if t.near[slot].gap - t.near[slot].radius <= found.gap - found.radius { return }
+    t.near[slot] = found
+    while slot > first && t.near[slot].gap - t.near[slot].radius < t.near[slot - 1].gap - t.near[slot - 1].radius {
+        let other = t.near[slot - 1]
+        t.near[slot - 1] = t.near[slot]
+        t.near[slot] = other
+        slot -= 1
+    }
+}
+
+// Pulses on their way through the arteries: 1 at their peak, 0 between them.
+priv fn beat(along: f32, time: f32) -> f32 {
+    let wave = std.f32.sin(along * 0.0135 - time * 3.6).max(0.0)
+    wave * wave * wave
+}
+
+/// Where the walls are at `time`. They swell with each pulse, and around `touch`.
+pub fn Tissue.pulse(mut t: Tissue, time: f32, strength: f32, touch: Option<math.Vec2>) {
+    let count = t.across * t.down
+    for i in 0..count {
+        let out: f32 = 1.0e6
+        for j in 0..MEET {
+            let n = t.near[i * MEET + j]
+            if n.id == NOTHING.id { break }
+            let gap = n.gap - n.radius * (1.0 + strength * beat(n.along, time))
+            // Two walls close to each other round off into one.
+            let both = ((t.blend - (out - gap).abs()) / t.blend).max(0.0)
+            out = out.min(gap) - both * both * t.blend * 0.25
+        }
+        t.outside[i] = out
+    }
+    if touch is .Some(at) {
+        for row in 0..t.down {
+            for column in 0..t.across {
+                let far = t.point(column, row).distance(at) / 90.0
+                if far < 1.0 { t.outside[row * t.across + column] -= 7.0 * (1.0 - smooth(far)) }
+            }
+        }
+    }
+    // The grid's own edge is a wall, which closes every outline.
+    for column in 0..t.across {
+        t.outside[column] = 1.0
+        t.outside[count - 1 - column] = 1.0
+    }
+    for row in 0..t.down {
+        t.outside[row * t.across] = 1.0
+        t.outside[row * t.across + t.across - 1] = 1.0
+    }
+}
+
+priv const SUN: math.Vec3 = math.Vec3 { x: -0.5, y: -0.5, z: 0.70710677 }
+
+/// Lights the arteries as if they were round.
+pub fn Tissue.shade(mut t: Tissue) {
+    for row in 1..t.down - 1 {
+        for column in 1..t.across - 1 {
+            let i = row * t.across + column
+            let out = t.outside[i]
+            if out > t.step * 1.5 { continue }
+            let slope = math.Vec2.new(t.outside[i + 1] - t.outside[i - 1], t.outside[i + t.across] - t.outside[i - t.across])
+            let away = slope.scale(1.0 / slope.length().max(0.0001))
+            // 0 in the middle of the artery, 1 at its wall.
+            let round = (1.0 + out / t.near[i * MEET].radius.max(1.0)).max(0.0).min(0.98)
+            let n = away.scale(round).extend(std.f32.sqrt(1.0 - round * round))
+            t.light[i] = 0.12 + 0.76 * n.dot(SUN).max(0.0)
+        }
+    }
+}
+
+/// The light at a point of the picture, in pixels, between the four grid points around it.
+pub fn Tissue.light_at(t: Tissue, x: f32, y: f32) -> f32 {
+    let column = (x / t.step + MARGIN).max(0.0)
+    let row = (y / t.step + MARGIN).max(0.0)
+    let i = std.num.min(row.to_u64(), t.down - 2) * t.across + std.num.min(column.to_u64(), t.across - 2)
+    let (right, below) = (column - std.f32.floor(column), row - std.f32.floor(row))
+    mix(mix(t.light[i], t.light[i + 1], right), mix(t.light[i + t.across], t.light[i + t.across + 1], right), below)
+}
+
+/// The grid point nearest to a place in the picture.
+pub fn Tissue.nearest(t: Tissue, x: f32, y: f32) -> u64 {
+    let column = std.num.min((x / t.step + MARGIN + 0.5).max(0.0).to_u64(), t.across - 1)
+    let row = std.num.min((y / t.step + MARGIN + 0.5).max(0.0).to_u64(), t.down - 1)
+    row * t.across + column
+}
+
+/// Follows the walls around, and returns every outline with its holes.
+pub fn Tissue.trace(mut t: Tissue) -> Vec<Sheet> {
+    let down_lines = (t.across * t.down).to_u32()
+    let across = t.across.to_u32()
+    t.starts.clear()
+    for row in 0..t.down - 1 {
+        for column in 0..t.across - 1 {
+            let i = row * t.across + column
+            let out: [f32; 4] = [t.outside[i], t.outside[i + 1], t.outside[i + t.across + 1], t.outside[i + t.across]]
+            let inside: [bool; 4] = [out[0] < 0.0, out[1] < 0.0, out[2] < 0.0, out[3] < 0.0]
+            if inside[0] == inside[1] && inside[1] == inside[2] && inside[2] == inside[3] { continue }
+            let at = i.to_u32()
+            // The square's sides, in order around it. A wall goes from a side where the tissue ends to
+            // the side where it started.
+            let sides: [u32; 4] = [at, down_lines + at + 1, at + across, down_lines + at]
+            let joined = out[0] + out[1] + out[2] + out[3] < 0.0
+            for side in 0..4 {
+                if !inside[side] || inside[(side + 1) % 4] { continue }
+                let other = side
+                for _ in 0..4 {
+                    other = if joined { (other + 1) % 4 } else { (other + 3) % 4 }
+                    if !inside[other] && inside[(other + 1) % 4] { break }
+                }
+                t.next[sides[side].to_u64()] = sides[other]
+                t.starts.push(sides[side])
+            }
+        }
+    }
+    let outlines: Vec<Vec<math.Vec2>> = []
+    let holes: Vec<Vec<math.Vec2>> = []
+    for start in t.starts {
+        if t.next[start.to_u64()] == NONE { continue }
+        let ring: Vec<math.Vec2> = []
+        let at = start.to_u64()
+        while t.next[at] != NONE {
+            ring.push(t.crossing(at))
+            let after = t.next[at].to_u64()
+            t.next[at] = NONE
+            at = after
+        }
+        let area = area_around(ring)
+        if ring.len() < 3 || area.abs() < t.step * t.step { continue }
+        if area > 0.0 { outlines.push(ring) } else { holes.push(ring) }
+    }
+    sheets_of(outlines, holes)
+}
+
+// Where the wall crosses a line of the grid.
+priv fn Tissue.crossing(t: Tissue, line: u64) -> math.Vec2 {
+    let count = t.outside.len()
+    let goes_down = line >= count
+    let i = if goes_down { line - count } else { line }
+    let from = t.outside[i]
+    let to = if goes_down { t.outside[i + t.across] } else { t.outside[i + 1] }
+    let part = (from / (from - to)).max(0.02).min(0.98)
+    let x = (i % t.across).to_f32() + if goes_down { 0.0 } else { part }
+    let y = (i / t.across).to_f32() + if goes_down { part } else { 0.0 }
+    math.Vec2.new((x - MARGIN) * t.step, (y - MARGIN) * t.step)
+}
+
+priv fn area_around(ring: Vec<math.Vec2>) -> f32 {
+    let sum: f32 = 0.0
+    for i in 0..ring.len() {
+        let a = ring[i].sub(ring[0])
+        let b = ring[(i + 1) % ring.len()].sub(ring[0])
+        sum += a.x * b.y - b.x * a.y
+    }
+    sum / 2.0
+}
+
+// Gives each hole to the outline around it.
+priv fn sheets_of(outlines: Vec<Vec<math.Vec2>>, holes: Vec<Vec<math.Vec2>>) -> Vec<Sheet> {
+    let sheets: Vec<Sheet> = []
+    for outline in outlines { sheets.push(Sheet { points: outline.clone() }) }
+    for hole in holes {
+        for i in 0..outlines.len() {
+            if outlines.len() == 1 || is_around(outlines[i], hole[0]) {
+                sheets[i].add_hole(hole)
+                break
+            }
+        }
+    }
+    sheets
+}
+
+pub fn Sheet.add_hole(mut s: Sheet, ring: Vec<math.Vec2>) {
+    s.holes.push(s.points.len().to_u32())
+    for p in ring { s.points.push(p) }
+}
+
+priv fn is_around(ring: Vec<math.Vec2>, p: math.Vec2) -> bool {
+    let inside = false
+    for i in 0..ring.len() {
+        let a = ring[i]
+        let b = ring[(i + 1) % ring.len()]
+        if (a.y > p.y) != (b.y > p.y) && p.x < a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y) { inside = !inside }
+    }
+    inside
+}
+
+test "a ring of artery is one outline with one hole, and cutting it covers it once" {
+    let vessels: Vec<Vessel> = []
+    for i in 0..24 {
+        let (s0, c0) = std.f32.sin_cos(std.f32.TAU * i.to_f32() / 24.0)
+        let (s1, c1) = std.f32.sin_cos(std.f32.TAU * (i + 1).to_f32() / 24.0)
+        let a = math.Vec2.new(150.0 + 80.0 * c0, 150.0 + 80.0 * s0)
+        let b = math.Vec2.new(150.0 + 80.0 * c1, 150.0 + 80.0 * s1)
+        vessels.push(Vessel { id: 0, a, b, ra: 20.0, rb: 20.0, from: 0.0, to: 0.0 })
+    }
+    let t = Tissue.new(300, 300, 4.0, 1.0, vessels)
+    t.pulse(0.0, 0.0, .None)
+    let sheets = t.trace()
+    assert sheets.len() == 1
+    assert sheets[0].holes.len() == 1
+    let triangles = blood_earcut.triangulate(sheets[0].points, sheets[0].holes)?
+    // The area of a ring from 60 to 100.
+    assert (area_of(sheets[0].points, triangles) / 20106.0 - 1.0).abs() < 0.02
+    // Tracing again finds the same walls.
+    assert t.trace()[0].points.len() == sheets[0].points.len()
+}

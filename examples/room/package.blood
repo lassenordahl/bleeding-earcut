@@ -1,0 +1,7 @@
+/// The example in the README.
+Package {
+    name: "room"
+    src: "."
+    entry: "room.main"
+    deps: [Dep { name: "blood_earcut", caps: [] }, Dep { name: "math", source: .Blood, caps: [] }]
+}

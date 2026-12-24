@@ -1,0 +1,120 @@
+/* The one color, from blood-lang.org. It marks blood-earcut, and the scenes are drawn in it. */
+:root { --red: #ff4258; }
+
+/* Both pages share one outer width, one gap between things, and one inset inside things. */
+:root { --gap: 32px; --inset: 20px; --edge: clamp(32px, 6vh, 64px); }
+.hero > header, .example > div, .pair, .speed, .other, .docs { width: min(1200px, 100% - 2 * var(--gap)); margin-inline: auto; }
+
+/* Front page. The biggest scene fills the window, behind the words, so no words can change its size. */
+.hero { position: relative; box-sizing: border-box; height: 100svh; min-height: 600px; margin-bottom: var(--gap); padding-top: var(--edge); }
+.hero header { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--gap); align-items: end; }
+.hero h1 { margin-bottom: -4px; font-size: clamp(1.9rem, 4.4vw, 3.5rem); line-height: 1; white-space: nowrap; }
+.hero header p { font-size: var(--ld-prose); line-height: 1.6; }
+.hero figure { position: absolute; inset: 0; }
+/* Black behind the words, for when buildings are. */
+.hero header :is(h1, p) { width: fit-content; background: var(--ld-bg); }
+.hero .views { top: auto; bottom: var(--inset); }
+.picked { position: absolute; right: max(var(--gap), 50% - 600px); bottom: var(--inset); margin: 0; background: var(--ld-bg); font-size: var(--ld-ui); line-height: 1; font-variant-numeric: tabular-nums; pointer-events: none; }
+
+/* An example is a scene as wide as the window, then what it is on the left and its code on the right. */
+.example { margin-bottom: calc(2 * var(--edge)); }
+.example > figure { height: clamp(360px, 64vh, 680px); }
+.example.is-tall > figure { height: clamp(420px, 88vh, 1000px); }
+.example > div { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--gap); }
+.example > figure + div { margin-top: var(--gap); }
+.example > div > div { display: flex; flex-direction: column; gap: 12px; }
+:is(.example, .speed) h2 { font-size: 1.5rem; font-weight: 700; line-height: 1; }
+:is(.example, .speed) p { font-size: var(--ld-prose); line-height: 1.6; }
+.example p { max-width: 52ch; text-wrap: balance; }
+.example pre { box-sizing: border-box; margin: 0; padding: var(--inset); font-size: var(--ld-ui); line-height: 19px; }
+/* Two small ones, side by side. */
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); margin-bottom: calc(2 * var(--edge)); }
+.pair .example { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.pair figure { height: 340px; margin-bottom: 12px; border: 2px solid var(--ld-rule); }
+/* What the scene just did. It keeps its line while there's nothing to say yet. */
+:is(.hero, .example) .stats { min-height: 1.6em; color: var(--ld-ink-2); font-variant-numeric: tabular-nums; }
+
+.speed { margin-bottom: calc(1.5 * var(--edge)); }
+.speed > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px var(--gap); margin: var(--gap) 0 20px; }
+
+/* Credits, in small print. */
+.other { box-sizing: border-box; margin-bottom: var(--edge); padding-top: 16px; border-top: 1px solid var(--ld-hover); color: var(--ld-ink-3); font-size: var(--ld-ui); line-height: 1.6; }
+.other :is(p, a) { color: inherit; }
+.other p { margin: 0; text-wrap: balance; font-size: inherit; line-height: inherit; }
+
+/* Scenes. */
+figure { position: relative; box-sizing: border-box; min-height: 0; margin: 0; }
+article figure { border: 2px solid var(--ld-rule); }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; image-rendering: pixelated; }
+:is([data-kind="view"], [data-kind="world"], [data-kind="city"]) { cursor: grab; }
+:is([data-kind="view"], [data-kind="world"], [data-kind="city"]):active { cursor: grabbing; }
+.views { position: absolute; top: var(--inset); left: var(--inset); display: flex; gap: 14px; font-size: var(--ld-ui); line-height: 1; }
+/* Black behind them, for when the camera is close to something. */
+.views button { padding: 4px; margin: -4px; border: 0; background: var(--ld-bg); color: var(--ld-ink-3); font: inherit; cursor: pointer; }
+.views button:hover { text-decoration: underline; }
+.views [aria-pressed="true"] { color: var(--ld-ink); }
+/* In a scene as wide as the window, they start where the words do. */
+:is(.hero, body > .example) .views { left: max(var(--gap), 50% - 600px); }
+
+/* They share their rows, so the bars line up when one title takes two lines. */
+.bars { display: grid; grid-row: span 4; grid-template: subgrid / auto 1fr auto; align-items: center; gap: 4px 10px; font-size: var(--ld-tiny); }
+.bars h3 { align-self: start; grid-column: 1 / -1; margin-bottom: 6px; font-size: var(--ld-h2); font-weight: 700; }
+.bars > span:last-child, .bars > .ms { text-align: right; font-variant-numeric: tabular-nums; }
+.bar { height: 6px; background: var(--ld-hover); }
+.bar > i { display: block; width: calc(var(--part) * 100%); height: 100%; background: var(--ld-ink); transform-origin: left; }
+.bar.is-ours > i { background: var(--red); }
+/* When the bars come into view, they race: all at the same speed, so the fastest library is done first. */
+.is-on .bar > i { animation: fill calc(var(--part) * 1.6s) linear; }
+@keyframes fill { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .bar > i { animation: none !important; } }
+
+pre .k { color: var(--red); }
+pre .c { color: var(--ld-ink-3); }
+pre .v { color: var(--ld-ink-2); }
+pre .f { font-weight: 700; }
+
+/* Docs: a menu, then words, then a scene as tall as they are. */
+.docs { display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: var(--gap); padding: var(--edge) 0; }
+.docs aside { position: sticky; top: var(--edge); align-self: start; display: flex; flex-direction: column; gap: 24px; max-height: calc(100vh - 2 * var(--edge)); overflow-y: auto; scrollbar-width: none; }
+.docs header { display: flex; flex-direction: column; gap: 10px; }
+.docs h1 { font-size: 1.5rem; line-height: 1; }
+.docs h1 a { text-decoration: none; }
+.docs nav { display: flex; flex-direction: column; gap: 6px; font-size: var(--ld-meta); }
+.docs nav a { text-decoration: none; }
+.docs nav a:hover { text-decoration: underline; }
+.docs nav .entry { padding-left: 12px; color: var(--ld-ink-2); }
+.docs nav [aria-current] { color: var(--red); }
+
+article { display: flex; flex-direction: column; gap: calc(1.5 * var(--gap)); }
+article section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); scroll-margin-top: var(--edge); }
+/* Sections without a scene get the whole width. */
+article section:not(:has(figure)) { grid-template-columns: minmax(0, 1fr); }
+article section > div { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+article figure { min-height: 280px; }
+article :is(h2, h3, p, pre, ul, table) { margin: 0; }
+article h2, article h3 { font-weight: 700; line-height: 1; scroll-margin-top: var(--edge); }
+article h2 { font-size: 1.5rem; }
+article h3 { font-size: 1.1rem; }
+article p, article li { max-width: 80ch; font-size: 0.8rem; line-height: 1.6; }
+article pre { padding: var(--inset); font-size: 0.75rem; line-height: 1.6; }
+article :not(pre) > code { font-size: 0.75rem; }
+article ul { display: flex; flex-direction: column; gap: 8px; padding-left: 20px; }
+article table { border-collapse: collapse; font-size: 0.75rem; line-height: 1.6; }
+article th { border-bottom: 1px solid var(--ld-rule); text-align: left; }
+article th, article td { padding: 6px 16px 6px 0; }
+
+pre { white-space: pre-wrap; }
+
+@media (max-width: 900px) {
+  :root { --gap: 20px; --inset: 14px; --edge: 28px; }
+  .hero header, .example > div, .pair, .docs, article section { grid-template-columns: minmax(0, 1fr); }
+  .hero header { gap: 12px; }
+  .example > figure, .example.is-tall > figure { height: 380px; }
+  .pair figure { height: 280px; }
+  .speed > div { grid-template-columns: minmax(0, 1fr); }
+  .bars + .bars { margin-top: var(--gap); }
+  .docs aside { position: static; max-height: none; }
+  .docs nav { display: block; columns: 2; }
+  .docs nav a { display: block; margin-bottom: 8px; }
+  article figure { order: -1; }
+}

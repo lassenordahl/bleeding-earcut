@@ -1,0 +1,113 @@
+/// The code on the front page of the site, which copies it from here.
+namespace shapes
+
+// Triangulates the artery network again on every frame. `gaps` are its holes.
+pub fn frame(
+    mut cutter: blood_earcut.Cutter,
+    wall: [math.Vec2],
+    gaps: [Vec<math.Vec2>],
+) -> Vec<u32> fails { blood_earcut.Error } {
+    let points = wall.to_vec()
+    let holes: Vec<u32> = []
+    for gap in gaps {
+        holes.push(points.len().to_u32())
+        for p in gap { points.push(p) }
+    }
+
+    // `refine` flips edges to avoid thin triangles.
+    let options = blood_earcut.Options { refine: true }
+    cutter.triangulate(points, holes, options)?.to_vec()
+}
+
+// Triangulates many polygons into one mesh. Each polygon is an outline and its holes.
+pub fn map(
+    polygons: [Vec<Vec<math.Vec2>>],
+) -> (Vec<math.Vec2>, Vec<u32>) fails { blood_earcut.Error } {
+    let points: Vec<math.Vec2> = []
+    let triangles: Vec<u32> = []
+    for rings in polygons {
+        let flat = blood_earcut.flatten(rings)
+        let cut = blood_earcut.triangulate(flat.points, flat.holes)?
+
+        // `cut` has indices into `flat.points`, so offset them.
+        let start = points.len().to_u32()
+        for corner in cut { triangles.push(start + corner) }
+        for p in flat.points { points.push(p) }
+    }
+    (points, triangles)
+}
+
+// Extrudes building footprints into one mesh, and builds a bloodvh tree for raycasts.
+pub fn city(
+    footprints: [Vec<math.Vec3>],
+    heights: [f32],
+) -> bloodvh.Bvh fails { blood_earcut.Error, bloodvh.Error } {
+    let positions: Vec<math.Vec3> = []
+    let indices: Vec<u32> = []
+    for i in 0..footprints.len() {
+        let up = math.Vec3.new(0.0, 0.0, heights[i])
+        let building = blood_earcut.extrude(footprints[i], [], up)?
+        let start = positions.len().to_u32()
+        for corner in building.indices { indices.push(start + corner) }
+        for p in building.positions { positions.push(p) }
+    }
+    bloodvh.Bvh.build(positions, indices)?
+}
+
+// Extrudes a wall with a window.
+pub fn wall(
+    corners: [math.Vec3],
+    window: [math.Vec3],
+    thickness: f32,
+) -> blood_earcut.Mesh fails { blood_earcut.Error } {
+    let points = corners.to_vec()
+    let start = points.len().to_u32()
+    for corner in window { points.push(corner) }
+
+    // Extrude along the wall's normal.
+    let by = blood_earcut.facing(corners).scale(thickness)
+    blood_earcut.extrude(points, [start], by)?
+}
+
+priv fn square(x: f32, y: f32, size: f32) -> Vec<math.Vec2> {
+    [math.Vec2.new(x, y), math.Vec2.new(x + size, y), math.Vec2.new(x + size, y + size), math.Vec2.new(x, y + size)]
+}
+
+test "the front page's code does what it says" {
+    let cutter = blood_earcut.Cutter.new()
+    for i in 0..9 {
+        let cells = [square(1.0 + i.to_f32() * 0.1, 1.0, 2.0), square(5.0, 5.0, 2.0)]
+        assert frame(mut cutter, square(0.0, 0.0, 9.0), cells)?.len() == 14 * 3
+    }
+
+    let (points, triangles) = map([[square(0.0, 0.0, 9.0), square(1.0, 1.0, 2.0)], [square(20.0, 0.0, 1.0)]])?
+    assert points.len() == 12
+    assert triangles.len() == 10 * 3
+    // The second square's triangles use only its own points.
+    for corner in triangles[24..30] { assert corner >= 8 && corner < 12 }
+
+    // Standing on the x axis, with y up, so it faces the viewer at +z.
+    let corners = [math.Vec3.new(p.x, p.y, 0.0) for p in square(0.0, 0.0, 4.0)]
+    let window = [math.Vec3.new(p.x, p.y, 0.0) for p in square(1.0, 1.0, 1.0)]
+    let solid = wall(corners, window, 0.5)?
+    let bvh = bloodvh.Bvh.build(solid.positions, solid.indices)?
+    assert bvh.bounds().max.z == 0.5
+    assert bvh.bounds().min.z == 0.0
+    let at_glass = math.Ray.new(math.Vec3.new(1.5, 1.5, 9.0), math.Vec3.new(0.0, 0.0, -1.0))
+    assert !bvh.occluded(at_glass)
+    let at_wall = math.Ray.new(math.Vec3.new(3.0, 3.0, 9.0), math.Vec3.new(0.0, 0.0, -1.0))
+    let .Some(hit) = bvh.raycast(at_wall) else { fail std.Malformed { at: 0 } }
+    assert hit.t == 8.5
+    assert hit.side == bloodvh.Side.Front
+
+    // Looking along x, the tall one is behind the short one.
+    let far = [math.Vec3.new(p.x, p.y, 0.0) for p in square(5.0, 0.0, 1.0)]
+    let near = [math.Vec3.new(p.x, p.y, 0.0) for p in square(0.0, 0.0, 1.0)]
+    let town = city([far, near], [3.0f32, 1.0])?
+    let along = math.Vec3.X
+    let .Some(low) = town.raycast(math.Ray.new(math.Vec3.new(-3.0, 0.4, 0.5), along)) else { fail std.Malformed { at: 1 } }
+    let .Some(high) = town.raycast(math.Ray.new(math.Vec3.new(-3.0, 0.4, 2.5), along)) else { fail std.Malformed { at: 2 } }
+    assert low.t == 3.0
+    assert high.t == 8.0
+    assert !town.occluded(math.Ray.new(math.Vec3.new(-3.0, 0.4, 3.5), along))
+}

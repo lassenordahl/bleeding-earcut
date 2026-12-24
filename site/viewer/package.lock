@@ -1,0 +1,22 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "bloodvh"
+      url: "https://github.com/lassenordahl/bloodvh.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.1.0"
+      commit: "5d148264151610bc7a6a2c5f03991aeccb3113d7"
+      hash: "blake3:1d8235808a2d112fd3e37c0e5e4b3353a243b88308af22c74ae5f58d64aa843a"
+      deps: ["math"]
+    }
+    LockedDep {
+      name: "math"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.0.19"
+      commit: "2d107f137191b2c89b36998034017627a48fbf34"
+      hash: "blake3:ed33d581885eda5b049506c1cff471befee739d664fd3d3f40aa65a416eff604"
+      path: "pkg/math"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+namespace room
+
+pub fn main() needs { std.sys.Host } fails { std.sys.IoError, blood_earcut.Error } {
+    // A 6 by 4 floor with a rectangular hole for the stairs.
+    let outline: Vec<math.Vec2> = [
+        math.Vec2.new(0.0, 0.0), math.Vec2.new(6.0, 0.0)
+        math.Vec2.new(6.0, 4.0), math.Vec2.new(0.0, 4.0)
+    ]
+    let stairs: Vec<math.Vec2> = [
+        math.Vec2.new(4.0, 1.0), math.Vec2.new(5.0, 1.0)
+        math.Vec2.new(5.0, 3.0), math.Vec2.new(4.0, 3.0)
+    ]
+    let floor = blood_earcut.flatten([outline, stairs])
+
+    // Indices into `floor.points`, three per triangle.
+    let triangles = blood_earcut.triangulate(floor.points, floor.holes)?
+    std.sys.Stdio.write_out("${triangles.len() / 3} triangles\n")?
+
+    // The same floor, extruded to a thickness of 0.2.
+    let points = [math.Vec3.new(p.x, p.y, 0.0) for p in floor.points]
+    let slab = blood_earcut.extrude(points, floor.holes, math.Vec3.new(0.0, 0.0, 0.2))?
+    std.sys.Stdio.write_out("${slab.indices.len() / 3} triangles in the slab\n")?
+}

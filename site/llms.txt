@@ -1,0 +1,27 @@
+# blood-earcut
+
+> A Blood (blood-lang.org) port of Mapbox's earcut: polygon triangulation (tessellation) by ear clipping, with 3D polygons and extrusion added.
+
+Use it when Blood code needs triangles from polygons: GeoJSON and map shapes, polygons with holes, building footprints, floor plans, font outlines, walls and roofs in 3D, or solids for 3D printing. It is written in Blood and needs no capabilities or FFI.
+
+It does not clip, join or offset polygons, read files, or render. For raycasts, picking and collision tests on the resulting meshes, use bloodvh.
+
+{install}
+`blood map --sig 'blood_earcut.*'` lists the API. `blood show --docs blood_earcut.triangulate` prints the docs of one function.
+
+## Docs
+
+- [Guide and API reference](https://lassenordahl.github.io/blood-earcut/docs/index.md): one Markdown file, with examples
+- [Floor example](https://raw.githubusercontent.com/lassenordahl/blood-earcut/main/examples/room/main.blood): a polygon with a hole, triangulated and extruded
+- [Map, city and wall examples](https://raw.githubusercontent.com/lassenordahl/blood-earcut/main/examples/shapes/shapes.blood): many polygons in one mesh
+- [3D printing example](https://raw.githubusercontent.com/lassenordahl/blood-earcut/main/examples/print/main.blood): extrudes a polygon and writes an STL file
+- [Changelog](https://raw.githubusercontent.com/lassenordahl/blood-earcut/main/CHANGELOG.md)
+- [Source](https://github.com/lassenordahl/blood-earcut)
+
+## Credits
+
+- [Mapbox's earcut](https://github.com/mapbox/earcut): the library this is ported from (ISC license)
+
+## Related
+
+- [bloodvh](https://lassenordahl.github.io/bloodvh/llms.txt): raycasts, closest points and overlap tests for triangle meshes

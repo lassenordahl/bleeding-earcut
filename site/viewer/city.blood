@@ -1,0 +1,314 @@
+/// The southern end of Manhattan, pulled up from the footprints and heights of its buildings, which
+/// are New York City's own. bloodvh finds the building under the pointer.
+namespace viewer
+
+priv const METERS: f32 = 0.25
+// The shadows' picture is this many cells wide and tall, and covers this many meters.
+priv const SHADOWS: u64 = 1536
+priv const SPAN: f32 = 3900.0
+
+pub struct City {
+    priv picture: Picture = Picture {}
+    priv footprints: Vec<Sheet>
+    // In quarters of a meter.
+    priv heights: Vec<u32>
+    // All the buildings as one mesh. `owner` has the building that each triangle belongs to.
+    priv positions: Vec<math.Vec3> = []
+    priv indices: Vec<u32> = []
+    priv owner: Vec<u32> = []
+    // How much each triangle faces the sun.
+    priv faces: Vec<f32> = []
+    priv bvh: Vec<bloodvh.Bvh> = []
+    priv shadows: Picture = Picture {}
+    // Where each corner is in the picture, and how far away.
+    priv seen: Vec<math.Vec3> = []
+    priv time: f32 = 0.0
+    // Around the city, and up from the ground.
+    priv turn: f32 = -0.62
+    priv tilt: f32 = 0.52
+    priv goal: Option<math.Vec2> = .None
+    priv eye: math.Vec3 = math.Vec3.ZERO
+    priv ahead: math.Vec3 = math.Vec3.X
+    priv right: math.Vec3 = math.Vec3.X
+    priv up: math.Vec3 = math.Vec3.X
+    // How many pixels something as wide as it's far away takes.
+    priv lens: f32 = 1.0
+    priv pointer: Option<math.Vec2> = .None
+    priv picked: Option<u64> = .None
+}
+
+/// `file` is site/data/manhattan.bin.
+@export("city_new")
+pub fn city_new(file: [u8]) -> u64 {
+    let (footprints, heights) = unpack(file)
+    std.hot.box_new<City>(City { footprints, heights })
+}
+
+@export("city_resize")
+pub fn city_resize(view: u64, width: u32, height: u32, cell: u32) {
+    std.hot.with_box_mut<City, ()>(view) { mut c => c.picture.resize(width.to_u64(), height.to_u64(), cell.to_u64()) }
+}
+
+/// Pulls up every building.
+@export("city_cut")
+pub fn city_cut(view: u64) {
+    std.hot.with_box_mut<City, ()>(view) { mut c =>
+        c.positions = []
+        c.indices = []
+        c.owner = []
+        for i in 0..c.footprints.len() {
+            let made: Option<blood_earcut.Mesh> = try raise(c.footprints[i], c.heights[i].to_f32() * METERS)
+            let .Some(mesh) = made else { continue }
+            let start = c.positions.len().to_u32()
+            for p in mesh.positions { c.positions.push(p) }
+            for corner in mesh.indices { c.indices.push(start + corner) }
+            for _ in 0..mesh.indices.len() / 3 { c.owner.push(i.to_u32()) }
+        }
+    }
+}
+
+priv fn raise(s: Sheet, height: f32) -> blood_earcut.Mesh fails { blood_earcut.Error } {
+    let ground = [math.Vec3.new(p.x * METERS, p.y * METERS, 0.0) for p in s.points]
+    blood_earcut.extrude(ground, s.holes, math.Vec3.new(0.0, 0.0, height))?
+}
+
+/// Builds bloodvh's tree over the city, and works out its shadows. Once is enough.
+@export("city_settle")
+pub fn city_settle(view: u64) {
+    std.hot.with_box_mut<City, ()>(view) { mut c =>
+        let built: Option<bloodvh.Bvh> = try bloodvh.Bvh.build(c.positions, c.indices)
+        if built is .Some(bvh) { c.bvh = [bvh.clone()] }
+        c.faces = []
+        c.shadows.resize(SHADOWS, SHADOWS, 1)
+        for i in 0..c.indices.len() / 3 {
+            let a = c.positions[c.indices[i * 3].to_u64()]
+            let b = c.positions[c.indices[i * 3 + 1].to_u64()]
+            let d = c.positions[c.indices[i * 3 + 2].to_u64()]
+            c.faces.push(b.sub(a).cross(d.sub(a)).normalize_or_zero().dot(SUNLIGHT))
+            // What's lit is what the sun sees first.
+            if c.faces[i] > 0.0 { cast_shadow(mut c.shadows, to_sun(a), to_sun(b), to_sun(d)) }
+        }
+    }
+}
+
+// From behind the camera's left shoulder.
+priv const SUNLIGHT: math.Vec3 = math.Vec3 { x: -0.62, y: -0.28, z: 0.733 }
+
+// Where a point is in the sun's picture, and how far down the light has come.
+priv fn to_sun(p: math.Vec3) -> math.Vec3 {
+    let across = math.Vec3.new(SUNLIGHT.y, 0.0 - SUNLIGHT.x, 0.0).normalize_or_zero()
+    let along = SUNLIGHT.cross(across)
+    let scale = SHADOWS.to_f32() / SPAN
+    math.Vec3.new((p.dot(across) + SPAN * 0.5) * scale, (p.dot(along) + SPAN * 0.5) * scale, 5000.0 - p.dot(SUNLIGHT))
+}
+
+priv fn cast_shadow(mut shadows: Picture, a: math.Vec3, b: math.Vec3, c: math.Vec3) {
+    let plane = Plane.through(a, b, c)
+    shadows.cover(a.truncate(), b.truncate(), c.truncate()) { x, y => (plane.at(x, y), 0.0f32) }
+}
+
+// A number that changes evenly over a picture, such as how far away a flat surface is.
+@derive(Copy)
+priv struct Plane { across: f32, down: f32, start: f32 }
+
+priv fn Plane.through(a: math.Vec3, b: math.Vec3, c: math.Vec3) -> Plane {
+    let (bx, by, bz) = (b.x - a.x, b.y - a.y, b.z - a.z)
+    let (cx, cy, cz) = (c.x - a.x, c.y - a.y, c.z - a.z)
+    let area = bx * cy - by * cx
+    let per = if area.abs() < 0.000001 { 0.0 } else { 1.0 / area }
+    let across = (bz * cy - by * cz) * per
+    let down = (bx * cz - bz * cx) * per
+    Plane { across, down, start: a.z - across * a.x - down * a.y }
+}
+
+priv fn Plane.at(p: Plane, x: f32, y: f32) -> f32 { p.start + p.across * x + p.down * y }
+
+@export("city_orbit")
+pub fn city_orbit(view: u64, turn: f32, tilt: f32) {
+    std.hot.with_box_mut<City, ()>(view) { mut c =>
+        c.goal = .None
+        c.turn += turn
+        c.tilt = (c.tilt + tilt).max(0.16).min(1.5)
+    }
+}
+
+/// Moves to another view: 0 is diagonal, and 1 straight down.
+@export("city_from")
+pub fn city_from(view: u64, from: u32, now: u32) {
+    std.hot.with_box_mut<City, ()>(view) { mut c =>
+        c.turn -= std.f32.TAU * std.f32.floor(c.turn / std.f32.TAU + 0.5)
+        c.goal = .Some(if from == 1 { math.Vec2.new(0.0, 1.5) } else { math.Vec2.new(-0.62, 0.52) })
+        if now == 1 && c.goal is .Some(goal) {
+            c.turn = goal.x
+            c.tilt = goal.y
+            c.goal = .None
+        }
+    }
+}
+
+@export("city_point")
+pub fn city_point(view: u64, x: f32, y: f32) {
+    std.hot.with_box_mut<City, ()>(view) { mut c =>
+        c.pointer = if x.abs() <= 1.0 && y.abs() <= 1.0 { .Some(math.Vec2.new(x, y)) } else { .None }
+    }
+}
+
+@export("city_move")
+pub fn city_move(view: u64, time: f32) {
+    std.hot.with_box_mut<City, ()>(view) { mut c =>
+        c.time = time
+        if c.goal is .Some(goal) {
+            c.turn += (goal.x - c.turn) * 0.14
+            c.tilt += (goal.y - c.tilt) * 0.14
+            if (goal.x - c.turn).abs() + (goal.y - c.tilt).abs() < 0.002 { c.goal = .None }
+        }
+        c.aim()
+        c.pick()
+    }
+}
+
+// The part of the picture's height that the page's title is over. The city stands below it.
+priv const TITLE: f32 = 0.28
+
+// How far down the picture its middle is.
+priv fn City.half(c: City) -> f32 { c.picture.height.to_f32() * (0.5 + TITLE * 0.5) }
+
+// The middle of what's looked at, in meters.
+priv const MIDDLE: math.Vec3 = math.Vec3 { x: 20.0, y: -110.0, z: 60.0 }
+
+priv fn City.aim(mut c: City) {
+    let (high, flat) = std.f32.sin_cos(c.tilt)
+    let (sin, cos) = std.f32.sin_cos(c.turn + 0.16 * flat * std.f32.sin(c.time * 0.12))
+    let back = math.Vec3.new(sin * flat, 0.0 - cos * flat, high)
+    c.up = math.Vec3.new(0.0 - sin * high, cos * high, flat)
+    c.right = c.up.cross(back)
+    c.ahead = back.neg()
+    let (width, height) = (c.picture.width.to_f32(), c.picture.height.to_f32() * (1.0 - TITLE))
+    // Wide enough for the island, whichever way the picture is longer.
+    let far: f32 = 5200.0
+    c.eye = MIDDLE.add(back.scale(far))
+    c.lens = far * (width / 3100.0).max(height / mix(1150.0, 2300.0, smooth((c.tilt - 0.7) / 0.7)))
+}
+
+// Right and down in the picture, in pixels, and how far away.
+priv fn City.project(c: City, p: math.Vec3) -> math.Vec3 {
+    let from = p.sub(c.eye)
+    let far = from.dot(c.ahead).max(1.0)
+    math.Vec3.new(
+        c.picture.width.to_f32() * 0.5 + from.dot(c.right) / far * c.lens,
+        c.half() - from.dot(c.up) / far * c.lens,
+        far,
+    )
+}
+
+// The way from the camera through a pixel, one meter ahead.
+priv fn City.through(c: City, x: f32, y: f32) -> math.Vec3 {
+    c.ahead
+        .add(c.right.scale((x - c.picture.width.to_f32() * 0.5) / c.lens))
+        .add(c.up.scale((c.half() - y) / c.lens))
+}
+
+priv fn City.pick(mut c: City) {
+    c.picked = .None
+    if c.bvh.is_empty() { return }
+    // Without a pointer, a spot wanders over the city.
+    let p = c.pointer ?? math.Vec2.new(0.62 * std.f32.sin(c.time * 0.23 + 1.0), 0.12 + 0.36 * std.f32.sin(c.time * 0.37))
+    let ray = math.Ray.new(c.eye, c.through((p.x + 1.0) * 0.5 * c.picture.width.to_f32(), (1.0 - p.y) * 0.5 * c.picture.height.to_f32()))
+    if c.bvh[0].raycast(ray) is .Some(hit) { c.picked = .Some(c.owner[hit.triangle.to_u64()].to_u64()) }
+}
+
+/// How many points (0), buildings (1) or triangles (2) there are, or how tall the building under the
+/// pointer is, in meters (3).
+@export("city_count")
+pub fn city_count(view: u64, what: u32) -> u32 {
+    std.hot.with_box_mut<City, u32>(view) { mut c =>
+        if what == 0 {
+            let sum: u64 = 0
+            for s in c.footprints { sum += s.points.len() }
+            return sum.to_u32()
+        }
+        if what == 1 { return c.footprints.len().to_u32() }
+        if what == 2 { return (c.indices.len() / 3).to_u32() }
+        if c.picked is .Some(i) { (c.heights[i].to_f32() * METERS + 0.5).to_u32() } else { 0 }
+    }
+}
+
+@export("city_paint")
+pub fn city_paint(view: u64, mut out: [u8]) {
+    let c = std.hot.box_take<City>(view)
+    c.picture.clear()
+    let size = c.picture.cell.to_f32()
+    c.seen = [c.project(p) for p in c.positions]
+    // First which triangle each cell sees, by number, then how bright that is.
+    for i in 0..c.indices.len() / 3 {
+        let a = c.seen[c.indices[i * 3].to_u64()]
+        let b = c.seen[c.indices[i * 3 + 1].to_u64()]
+        let d = c.seen[c.indices[i * 3 + 2].to_u64()]
+        // The backs of buildings can't be seen.
+        if (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x) >= 0.0 { continue }
+        // One over how far away it is changes evenly over the picture.
+        let near = Plane.through(over(a, size), over(b, size), over(d, size))
+        let number = i.to_f32()
+        c.picture.cover(math.Vec2.new(a.x / size, a.y / size), math.Vec2.new(b.x / size, b.y / size), math.Vec2.new(d.x / size, d.y / size)) { x, y => (1.0 / near.at(x, y), number) }
+    }
+    c.light_up()
+    // Buildings closer together than this many meters share an outline.
+    c.picture.edge = 26.0
+    c.picture.outline = 0.6
+    c.picture.develop(mut out)
+    if c.picked is .Some(i) { draw_building(c, mut out, i) }
+    std.hot.box_put<City>(view, move c)
+}
+
+priv fn over(p: math.Vec3, size: f32) -> math.Vec3 { math.Vec3.new(p.x / size, p.y / size, 1.0 / p.z) }
+
+priv fn City.light_up(mut c: City) {
+    let size = c.picture.cell.to_f32()
+    let scale = SHADOWS.to_f32()
+    let picked = c.picked ?? c.footprints.len()
+    for row in 0..c.picture.tall {
+        for column in 0..c.picture.wide {
+            let at = row * c.picture.wide + column
+            let far = c.picture.depth[at]
+            if !std.f32.is_finite(far) { continue }
+            let i = c.picture.light[at].to_u64()
+            let face = c.faces[i]
+            let p = c.eye.add(c.through((column.to_f32() + 0.5) * size, (row.to_f32() + 0.5) * size).scale(far))
+            let lit: f32 = 0.0
+            if face > 0.0 {
+                let sun = to_sun(p)
+                let shaded = sun.x >= 0.0 && sun.y >= 0.0 && sun.x < scale && sun.y < scale && c.shadows.depth[sun.y.to_u64() * SHADOWS + sun.x.to_u64()] < sun.z - 7.0
+                if !shaded { lit = face }
+            }
+            // Streets are darker than roofs.
+            let base = 0.1 + 0.07 * smooth(p.z / 60.0)
+            let glow: f32 = if c.owner[i].to_u64() == picked { 0.3 } else { 0.0 }
+            c.picture.light[at] = base + 0.68 * lit + glow
+        }
+    }
+}
+
+// The outline of a building's roof, and its corners down to the ground.
+priv fn draw_building(c: City, mut out: [u8], which: u64) {
+    let top = c.heights[which].to_f32() * METERS + 1.0
+    let s = c.footprints[which]
+    for i in 0..s.points.len() {
+        // A hole starts where the ring before it ends.
+        let next = i + 1
+        let is_last = next == s.points.len()
+        for h in s.holes { if h.to_u64() == next { is_last = true } }
+        if is_last {
+            next = 0
+            for h in s.holes { if h.to_u64() <= i { next = h.to_u64() } }
+        }
+        let a = c.project(s.points[i].scale(METERS).extend(top))
+        let b = c.project(s.points[next].scale(METERS).extend(top))
+        c.picture.stroke(mut out, a.truncate(), b.truncate(), 1.0, 2)
+    }
+}
+
+test "a plane goes through its three corners" {
+    let plane = Plane.through(math.Vec3.new(0.0, 0.0, 5.0), math.Vec3.new(10.0, 0.0, 7.0), math.Vec3.new(0.0, 10.0, 1.0))
+    assert (plane.at(10.0, 0.0) - 7.0).abs() < 0.0001
+    assert (plane.at(5.0, 5.0) - 4.0).abs() < 0.0001
+}

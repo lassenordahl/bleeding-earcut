@@ -1,0 +1,100 @@
+/// The solid pieces a picture is made of. Each triangle of a polygon is one, as tall as its shape.
+namespace viewer
+
+// How far apart cut pieces lie.
+priv const GAP: f32 = 0.034
+// How far from an edge its rounding starts.
+priv const ROUND: f32 = 0.2
+
+// Where a flat polygon is in the room: tipped up by an angle, and lifted.
+@derive(Copy)
+pub struct Place { priv sin: f32 = 0.0, priv cos: f32 = 1.0, priv rise: f32 = 0.0 }
+
+pub fn Place.at(p: Place, at: math.Vec2, up: f32) -> math.Vec3 {
+    math.Vec3.new(at.x, at.y * p.cos - up * p.sin, at.y * p.sin + up * p.cos + p.rise)
+}
+
+priv fn Place.turn(p: Place, way: math.Vec2) -> math.Vec3 { math.Vec3.new(way.x, way.y * p.cos, way.y * p.sin) }
+
+pub fn Place.normal(p: Place) -> math.Vec3 { math.Vec3.new(0.0, 0.0 - p.sin, p.cos) }
+
+// The top of a piece. Edge `i` runs from corner `i` to the next, and `out` points away from it. The
+// ones that are `open` have nothing against them, so they look rounded.
+pub struct Tile {
+    priv corners: [math.Vec3; 3]
+    priv out: [math.Vec3; 3]
+    priv open: [bool; 3]
+    priv normal: math.Vec3
+    priv shape: u64
+}
+
+pub struct Solid {
+    priv positions: Vec<math.Vec3> = []
+    priv indices: Vec<u32> = []
+    priv tiles: Vec<Tile> = []
+    // The tile that each triangle is the top of, or NONE for sides.
+    priv top: Vec<u32> = []
+}
+
+// What to do with one triangle of a polygon. `gaps` pulls each of its edges in.
+@derive(Copy)
+pub struct Piece { priv from: f32, priv to: f32, priv gaps: [f32; 3], priv open: [bool; 3], priv shape: u64 }
+
+pub fn Solid.add(mut s: Solid, place: Place, flat: [math.Vec2; 3], piece: Piece) {
+    let area = side_of(flat[0], flat[1], flat[2])
+    let ways: [math.Vec2; 3] = [way_in(flat[0], flat[1]), way_in(flat[1], flat[2]), way_in(flat[2], flat[0])]
+    let around = flat[0].distance(flat[1]) + flat[1].distance(flat[2]) + flat[2].distance(flat[0])
+    if area < 0.000001 { return }
+    // Thin pieces can't be pulled in as far.
+    let room = area / around * 0.7
+    let corners: [math.Vec2; 3] = [flat[0], flat[1], flat[2]]
+    for i in 0..3 {
+        let (n, m) = (ways[(i + 2) % 3], ways[i])
+        let (g, h) = (piece.gaps[(i + 2) % 3].min(room), piece.gaps[i].min(room))
+        let det = n.x * m.y - n.y * m.x
+        if det.abs() < 0.0001 { continue }
+        corners[i] = math.Vec2.new(flat[i].x + (g * m.y - h * n.y) / det, flat[i].y + (n.x * h - m.x * g) / det)
+    }
+    let first = s.positions.len().to_u32()
+    let tops: [math.Vec3; 3] = [place.at(corners[0], piece.to), place.at(corners[1], piece.to), place.at(corners[2], piece.to)]
+    for p in tops { s.positions.push(p) }
+    for p in corners { s.positions.push(place.at(p, piece.from)) }
+    s.triangle(first, first + 1, first + 2, s.tiles.len().to_u32())
+    s.triangle(first + 3, first + 5, first + 4, NONE)
+    for i in 0u32..3 {
+        let next = (i + 1) % 3
+        s.triangle(first + i + 3, first + next + 3, first + next, NONE)
+        s.triangle(first + i + 3, first + next, first + i, NONE)
+    }
+    s.tiles.push(Tile {
+        corners: tops
+        out: [place.turn(ways[0]).neg(), place.turn(ways[1]).neg(), place.turn(ways[2]).neg()]
+        open: piece.open
+        normal: place.normal()
+        shape: piece.shape
+    })
+}
+
+priv fn Solid.triangle(mut s: Solid, a: u32, b: u32, c: u32, top: u32) {
+    s.indices.push(a)
+    s.indices.push(b)
+    s.indices.push(c)
+    s.top.push(top)
+}
+
+// Straight into a counterclockwise triangle from one of its edges.
+priv fn way_in(a: math.Vec2, b: math.Vec2) -> math.Vec2 {
+    let long = a.distance(b).max(0.000001)
+    math.Vec2.new((a.y - b.y) / long, (b.x - a.x) / long)
+}
+
+// Which way the surface faces, rounded off toward open edges.
+pub fn Tile.round_at(t: Tile, p: math.Vec3) -> math.Vec3 {
+    let n = t.normal
+    for i in 0..3 {
+        if !t.open[i] { continue }
+        let near = 1.0 - t.corners[i].sub(p).dot(t.out[i]) / ROUND
+        if near > 0.0 { n = n.add(t.out[i].scale(near * near * 1.1)) }
+    }
+    n.normalize_or_zero()
+}

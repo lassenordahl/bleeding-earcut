@@ -1,0 +1,66 @@
+/// Extrudes a round plate with four screw holes to a thickness of 5 mm, and writes it as
+/// `plate.stl`.
+namespace print
+
+pub fn main() -> u8 needs { std.sys.Host } {
+    write_plate() catch {
+        blood_earcut.Error.BadHole { .. } | blood_earcut.Error.NotFinite { .. } | blood_earcut.Error.TooManyPoints | blood_earcut.Error.TooFar => {
+            std.sys.Stdio.eprintln("the outline is invalid")
+            return 1
+        }
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("couldn't write plate.stl")
+            return 1
+        }
+    }
+    0
+}
+
+priv fn write_plate() needs { std.sys.Host } fails { blood_earcut.Error, std.sys.IoError } {
+    // A round plate, 60 mm in diameter, with a center hole and four screw holes.
+    let rings: Vec<Vec<math.Vec3>> = [circle(0.0, 0.0, 30.0, 96), circle(0.0, 0.0, 11.0, 64)]
+    for (x, y) in [(20.0f32, 0.0f32), (0.0, 20.0), (-20.0, 0.0), (0.0, -20.0)] { rings.push(circle(x, y, 2.2, 24)) }
+    let plate = blood_earcut.flatten(rings)
+    let solid = blood_earcut.extrude(plate.points, plate.holes, math.Vec3.new(0.0, 0.0, 5.0))?
+
+    std.sys.Fs.write("plate.stl", std.bytes.Bytes.into_vec(stl(solid)))?
+    std.sys.Stdio.write_out("plate.stl: ${solid.indices.len() / 3} triangles, ${volume(solid).round().to_u64()} cubic mm\n")?
+}
+
+priv fn circle(x: f32, y: f32, radius: f32, corners: u64) -> Vec<math.Vec3> {
+    let out: Vec<math.Vec3> = []
+    for i in 0..corners {
+        let (sin, cos) = std.f32.sin_cos(std.f32.TAU * i.to_f32() / corners.to_f32())
+        out.push(math.Vec3.new(x + radius * cos, y + radius * sin, 0.0))
+    }
+    out
+}
+
+// The binary kind of STL: 80 spare bytes, how many triangles, then each one's direction, its three
+// corners and two more spare bytes.
+priv fn stl(mesh: blood_earcut.Mesh) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(84 + mesh.indices.len() / 3 * 50)
+    for _ in 0..80 { out.push_byte(0) }
+    out.push_u32_le((mesh.indices.len() / 3).to_u32())
+    for i in 0..mesh.indices.len() / 3 {
+        let corners = [mesh.positions[mesh.indices[i * 3 + j].to_u64()] for j in 0..3]
+        let normal = blood_earcut.facing(corners)
+        for p in [normal, corners[0], corners[1], corners[2]] {
+            for number in [p.x, p.y, p.z] { out.push_u32_le(number.to_bits()) }
+        }
+        out.push_u16_le(0)
+    }
+    out
+}
+
+// Adds up the pyramid from zero to each triangle. The ones that face back at zero count against.
+priv fn volume(mesh: blood_earcut.Mesh) -> f32 {
+    let six: f32 = 0.0
+    for i in 0..mesh.indices.len() / 3 {
+        let a = mesh.positions[mesh.indices[i * 3].to_u64()]
+        let b = mesh.positions[mesh.indices[i * 3 + 1].to_u64()]
+        let c = mesh.positions[mesh.indices[i * 3 + 2].to_u64()]
+        six += a.dot(b.cross(c))
+    }
+    six / 6.0
+}
