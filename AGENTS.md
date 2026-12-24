@@ -31,7 +31,7 @@ it's `blood_earcut`: Blood won't install a name with a hyphen.
 
 - Run `blood test` as you go, then `blood check && blood lint` once at the end.
 - After changing anything in `src`, also run
-  `blood test src/random_tests.blood src/search_tests.blood --seeds 400`, and `bench/same.sh`. Only
+  `bench/seeds.sh`, and `bench/same.sh`. Only
   the messy shapes may differ, and by about 30.
 - The same triangles as Mapbox's earcut, in the same order, is a promise, except with `refine`. A faster way that changes
   one of them is a bug.
