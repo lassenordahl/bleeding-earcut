@@ -42,7 +42,9 @@ it's `blood_earcut`: Blood won't install a name with a hyphen.
   `site/build/docs.blood`; a new file with public items goes in `sources` in `site/build/main.blood`.
 - A test has to be able to catch a real bug: break the code on purpose and watch it fail.
 - A `Cutter` that cuts the same polygon again must not allocate.
-- 0.1.x only adds and fixes. A breaking change means 0.2.0.
+- 0.2.x only adds and fixes. A breaking change means 0.3.0.
+- `workspace.blood` pins the version of Blood. To move to a new one, change it there and in
+  `.github/workflows/ci.yml`, and run `blood pkg update`, because the lockfile is tied to it.
 - To release: update `version` in `package.blood`, `CHANGELOG.md` and the README's install line,
   push, try that line in an empty project with the commit instead of the tag, and only then push a
-  tag such as `v0.1.1`.
+  tag such as `v0.2.1`.

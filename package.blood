@@ -2,7 +2,7 @@
 /// polygons and extrusion. For maps, GeoJSON, meshes, font outlines, walls and solids.
 Package {
     name: "blood_earcut"
-    version: "0.1.0"
+    version: "0.2.0"
     src: "src"
     deps: [Dep { name: "math", source: .Blood }]
     caps: []

@@ -18,7 +18,7 @@ Without `refine`, it returns the same triangles in the same order as earcut 3.3.
 ## Install
 
 ```sh
-blood pkg add github:lassenordahl/blood-earcut@v0.1.0 --name=blood_earcut
+blood pkg add github:lassenordahl/blood-earcut@v0.2.0 --name=blood_earcut
 blood pkg add math
 ```
 
@@ -140,11 +140,12 @@ number of triangles is the same, but the triangles can differ.
 
 ## Versions
 
-Tested with Blood 0.0.19. 0.1.x releases have no breaking changes. See the
+Tested with Blood 0.0.19, 0.0.21 and 0.0.22. 0.2.x releases have no breaking changes. See the
 [changelog](https://github.com/lassenordahl/blood-earcut/blob/main/CHANGELOG.md).
 
 ## License
 
-[MIT](https://github.com/lassenordahl/blood-earcut/blob/main/LICENSE). The file also contains the
-ISC license of [Mapbox's earcut](https://github.com/mapbox/earcut). This project is not affiliated
-with Mapbox.
+[MIT](https://github.com/lassenordahl/blood-earcut/blob/main/LICENSE). The ISC license of
+[Mapbox's earcut](https://github.com/mapbox/earcut) is in
+[`NOTICE`](https://github.com/lassenordahl/blood-earcut/blob/main/NOTICE). This project is not
+affiliated with Mapbox.
