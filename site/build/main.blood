@@ -47,7 +47,7 @@ priv fn build() needs { std.sys.Fs } fails { Problem, std.sys.IoError, std.Malfo
     check_examples(source, std.sys.Fs.read_text("examples/shapes/docs_tests.blood")?)?
     let api = reference(source)
     let docs = section(readme, "Install")?
-    for part in [section(readme, "Use")?, api, section(readme, "Notes")?, section(readme, "Coding agents")?, section(readme, "Speed")?, section(readme, "Credits")?, section(readme, "Related libraries")?, section(readme, "Versions")?, section(readme, "License")?] { docs.push(part) }
+    for part in [section(readme, "Use")?, api, section(readme, "Notes")?, section(readme, "Speed")?, section(readme, "Credits")?, section(readme, "Related libraries")?, section(readme, "Versions")?, section(readme, "License")?] { docs.push(part) }
     let body = std.sys.Fs.read_text("site/docs.html")?.replace("{menu}", menu(docs)).replace("{body}", article(docs))
     write("site/dist/docs/index.html", fill(page, Page {
         name: "blood-earcut docs"

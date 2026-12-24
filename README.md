@@ -87,21 +87,6 @@ extrudes a plate with screw holes and writes it as an STL file.
 - The slice returned by a `Cutter` is valid until its next call. The functions without a `Cutter`
   return a `Vec`.
 
-## Coding agents
-
-To have coding agents use this package, add this to your project's `AGENTS.md`:
-
-```text
-Use the blood_earcut package to triangulate polygons, with or without holes, in 2D or 3D, and to
-extrude them into solids. Don't write your own triangulation.
-List its API with `blood map --sig 'blood_earcut.*'`, and read
-`blood show --docs blood_earcut.triangulate`.
-Reuse one Cutter to triangulate many polygons.
-```
-
-There is also an [`llms.txt`](https://lassenordahl.github.io/blood-earcut/llms.txt), and
-[the docs as one Markdown file](https://lassenordahl.github.io/blood-earcut/docs/index.md).
-
 ## Speed
 
 Times in milliseconds; lower is better. Best of nine runs, single-threaded, on an Intel i9-11900K
