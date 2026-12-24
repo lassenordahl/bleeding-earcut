@@ -3,7 +3,7 @@
 
 /* Both pages share one outer width, one gap between things, and one inset inside things. */
 :root { --gap: 32px; --inset: 20px; --edge: clamp(32px, 6vh, 64px); }
-.hero > header, .example > div, .pair, .speed, .other, .docs { width: min(1200px, 100% - 2 * var(--gap)); margin-inline: auto; }
+.hero > header, .example > div, .pair, .speed, .related, .other, .docs { width: min(1200px, 100% - 2 * var(--gap)); margin-inline: auto; }
 
 /* Front page. The biggest scene fills the window, behind the words, so no words can change its size. */
 .hero { position: relative; box-sizing: border-box; height: 100svh; min-height: 600px; margin-bottom: var(--gap); padding-top: var(--edge); }
@@ -36,6 +36,11 @@
 
 .speed { margin-bottom: calc(1.5 * var(--edge)); }
 .speed > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px var(--gap); margin: var(--gap) 0 20px; }
+
+.related { margin-bottom: var(--edge); }
+.related h2 { margin: 0 0 20px; font-size: 1.5rem; font-weight: 700; line-height: 1; }
+.related li { max-width: 80ch; font-size: var(--ld-prose); line-height: 1.6; }
+.related ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding-left: 20px; }
 
 /* Credits, in small print. */
 .other { box-sizing: border-box; margin-bottom: var(--edge); padding-top: 16px; border-top: 1px solid var(--ld-hover); color: var(--ld-ink-3); font-size: var(--ld-ui); line-height: 1.6; }
