@@ -25,3 +25,4 @@ It does not clip, join or offset polygons, read files, or render. For raycasts, 
 ## Related
 
 - [bloodvh](https://lassenordahl.github.io/bloodvh/llms.txt): raycasts, closest points and overlap tests for triangle meshes
+- [blood-meshoptimizer](https://lassenordahl.github.io/blood-meshoptimizer/llms.txt): simplifies triangle meshes, makes levels of detail, and reorders meshes for faster rendering

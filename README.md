@@ -133,6 +133,7 @@ number of triangles is the same, but the triangles can differ.
 ## Related libraries
 
 - [bloodvh](https://lassenordahl.github.io/bloodvh/): raycasts, overlap tests and closest points on triangle meshes
+- [blood-meshoptimizer](https://lassenordahl.github.io/blood-meshoptimizer/): mesh simplification, levels of detail and vertex cache optimization
 - [geo](https://github.com/adonm/blood-geo): GeoJSON, WKT and WKB, polygon clipping and joining, map projections
 - [geoio](https://github.com/adonm/blood-geoio): Shapefile, FlatGeobuf, GeoPackage and other map files
 - [pmtiles](https://github.com/adonm/blood-pmtiles): PMTiles and MBTiles map tiles
